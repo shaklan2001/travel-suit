@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import {
   applySize,
+  inputsFor,
+  kpisUsing,
   computeSuite,
   DEFAULTS,
   FAMILIES,
@@ -608,6 +611,30 @@ function Scorecard({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void
 /* ───────── process calculator ───────── */
 
 const SOURCE_ORDER: Source[] = ["client", "ai", "bench", "est", "vib"];
+const WIDE_QUERY = "(min-width: 1200px)";
+
+/** True when the configure rail fits beside the KPIs; below that it becomes a bottom sheet. */
+function useWide(): boolean {
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const media = window.matchMedia(WIDE_QUERY);
+    const sync = () => setWide(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return wide;
+}
+
+/** Resolves a variable code for this process: its own variables first, then C5 and G9. */
+function resolveVar(processId: string, key: string): { id: string; variable: KpiVar } | null {
+  const own = varById(`${processId}.${key}`);
+  if (own) return { id: `${processId}.${key}`, variable: own };
+  const shared = varById(`shared.${key}`);
+  return shared ? { id: `shared.${key}`, variable: shared } : null;
+}
+
+const kpiText = (kpi: KpiResult, value: number) => (kpi.def.role === "roi" ? roiText(value) : formatKpi(value, kpi.def.format));
 
 function ProcessPanel({
   item,
@@ -630,6 +657,45 @@ function ProcessPanel({
   const signals = item.kpis.filter((kpi) => kpi.def.group === "signal");
   const p07 = item.kpis.find((kpi) => kpi.def.code === "P-07");
   const p08 = item.kpis.find((kpi) => kpi.def.code === "P-08");
+  const wide = useWide();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const lit = useMemo(() => (hoverKey ? new Set(kpisUsing(process, hoverKey)) : null), [hoverKey, process]);
+
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setSelected(null);
+      setSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const pick = (code: string) => {
+    setSelected((current) => (current === code && (wide || sheetOpen) ? null : code));
+    setSheetOpen(true);
+  };
+  const tileProps = (kpi: KpiResult) => ({
+    kpi,
+    item,
+    selected: selected === kpi.def.code,
+    lit: lit?.has(kpi.def.code) ?? false,
+    onPick: () => pick(kpi.def.code),
+  });
+
+  const rail = (
+    <ConfigRail
+      item={item}
+      values={values}
+      setValue={setValue}
+      selected={selected}
+      onShowAll={() => setSelected(null)}
+      onHover={setHoverKey}
+      onClose={wide ? undefined : () => setSheetOpen(false)}
+    />
+  );
 
   return (
     <div className="card rx-panel" style={{ "--c": color } as CSSProperties}>
@@ -662,123 +728,263 @@ function ProcessPanel({
         </div>
       </div>
 
-      <section aria-label="Pulse KPIs">
-        <h4 className="kx-h">Pulse</h4>
-        <div className="kx-grid">
-          {pulse.map((kpi) => (
-            <KpiTile key={kpi.def.code} kpi={kpi} item={item} />
-          ))}
-        </div>
-      </section>
-
-      <section aria-label="Signal KPIs">
-        <h4 className="kx-h">Signals</h4>
-        <div className="kx-grid">
-          {signals.map((kpi) => (kpi.def.funnel ? <FunnelTile key={kpi.def.code} kpi={kpi} item={item} /> : <KpiTile key={kpi.def.code} kpi={kpi} item={item} />))}
-        </div>
-      </section>
-
-      <details className="card roi-panel rc-driver kx-build" open>
-        <summary>
-          <span className="roi-dot growth" aria-hidden="true" />
-          <span className="rc-driver-text">
-            <strong>How P-07 and P-08 are built</strong>
-            <small>{p07?.def.meaning}</small>
-          </span>
-          <b>{inr(item.value)}</b>
-        </summary>
-        <div className="table-wrap">
-          <table className="roi-steps">
-            <thead>
-              <tr>
-                <th>Step</th>
-                <th>Formula</th>
-                <th>Working</th>
-                <th className="r">Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { label: `Direct · ${process.direct.name}`, part: process.direct, value: item.direct },
-                { label: `Unlocked · ${process.unlocked.name}`, part: process.unlocked, value: item.unlocked },
-              ].map((row) => (
-                <tr key={row.label}>
-                  <td>
-                    {row.label}
-                    <small className="kx-sub">{row.part.meaning}</small>
-                  </td>
-                  <td className="work">
-                    <code>{row.part.formula}</code>
-                  </td>
-                  <td className="work">{working(row.part.formula, process, item.get, item.done)}</td>
-                  <td className={row.value < 0 ? "r neg" : "r"}>{inr(row.value)}</td>
-                </tr>
+      <div className="kx-layout">
+        <div className="kx-main">
+          <p className="kx-hint">
+            <SlidersIcon /> Click any KPI to change the inputs behind it and watch it move.
+          </p>
+          <section aria-label="Pulse KPIs">
+            <h4 className="kx-h">Pulse</h4>
+            <div className="kx-grid">
+              {pulse.map((kpi) => (
+                <KpiTile key={kpi.def.code} {...tileProps(kpi)} />
               ))}
-              <tr className="total">
-                <td>P-07 · Total value created</td>
-                <td className="work">
-                  <code>Direct + Unlocked</code>
-                </td>
-                <td className="work">
-                  {inr(item.direct)} + {inr(item.unlocked)}
-                </td>
-                <td className="r">{inr(item.value)}</td>
-              </tr>
-              <tr className="total">
-                <td>P-08 · ROI</td>
-                <td className="work">
-                  <code>{p08?.def.formula}</code>
-                </td>
-                <td className="work">{p08?.working}</td>
-                <td className="r">{roiText(item.roi)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
+            </div>
+          </section>
 
-      <details className="rc-finetune rx-inner">
-        <summary>
-          <span>
-            <strong>KPI variables</strong>
-            <small>
-              {process.variables.length} variables for {process.short.toLowerCase()}: client systems, AI process runs, baselines, targets, and estimates
-            </small>
-          </span>
-        </summary>
-        <div className="rc-finetune-body">
-          {SOURCE_ORDER.map((source) => {
-            const group = process.variables.filter((variable) => variable.source === source);
-            if (group.length === 0) return null;
-            return (
-              <Fragment key={source}>
-                <h5 className="kx-group">{SOURCE_LABELS[source]}</h5>
-                {group.map((variable) => {
-                  const id = `${process.id}.${variable.key}`;
-                  return <VarRow key={id} id={id} variable={variable} value={values[id]} onChange={(value) => setValue(id, value)} />;
-                })}
-              </Fragment>
-            );
-          })}
+          <section aria-label="Signal KPIs">
+            <h4 className="kx-h">Signals</h4>
+            <div className="kx-grid">
+              {signals.map((kpi) => (kpi.def.funnel ? <FunnelTile key={kpi.def.code} {...tileProps(kpi)} /> : <KpiTile key={kpi.def.code} {...tileProps(kpi)} />))}
+            </div>
+          </section>
+
+          <details className="card roi-panel rc-driver kx-build">
+            <summary>
+              <span className="roi-dot growth" aria-hidden="true" />
+              <span className="rc-driver-text">
+                <strong>How P-07 and P-08 are built</strong>
+                <small>{p07?.def.meaning}</small>
+              </span>
+              <b>{inr(item.value)}</b>
+            </summary>
+            <div className="table-wrap">
+              <table className="roi-steps">
+                <thead>
+                  <tr>
+                    <th>Step</th>
+                    <th>Formula</th>
+                    <th>Working</th>
+                    <th className="r">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { label: `Direct · ${process.direct.name}`, part: process.direct, value: item.direct },
+                    { label: `Unlocked · ${process.unlocked.name}`, part: process.unlocked, value: item.unlocked },
+                  ].map((row) => (
+                    <tr key={row.label}>
+                      <td>
+                        {row.label}
+                        <small className="kx-sub">{row.part.meaning}</small>
+                      </td>
+                      <td className="work">
+                        <code>{row.part.formula}</code>
+                      </td>
+                      <td className="work">{working(row.part.formula, process, item.get, item.done)}</td>
+                      <td className={row.value < 0 ? "r neg" : "r"}>{inr(row.value)}</td>
+                    </tr>
+                  ))}
+                  <tr className="total">
+                    <td>P-07 · Total value created</td>
+                    <td className="work">
+                      <code>Direct + Unlocked</code>
+                    </td>
+                    <td className="work">
+                      {inr(item.direct)} + {inr(item.unlocked)}
+                    </td>
+                    <td className="r">{inr(item.value)}</td>
+                  </tr>
+                  <tr className="total">
+                    <td>P-08 · ROI</td>
+                    <td className="work">
+                      <code>{p08?.def.formula}</code>
+                    </td>
+                    <td className="work">{p08?.working}</td>
+                    <td className="r">{roiText(item.roi)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
         </div>
-      </details>
+
+        {wide ? <aside className="kx-rail">{rail}</aside> : null}
+      </div>
+
+      {!wide && typeof document !== "undefined"
+        ? createPortal(
+            <>
+              <button type="button" className={`kx-scrim${sheetOpen ? " open" : ""}`} aria-label="Close inputs" tabIndex={sheetOpen ? 0 : -1} onClick={() => setSheetOpen(false)} />
+              <aside className={`kx-sheet${sheetOpen ? " open" : ""}`} style={{ "--c": color } as CSSProperties} aria-hidden={!sheetOpen} aria-label="Configure inputs">
+                {rail}
+              </aside>
+              {!sheetOpen ? (
+                <button type="button" className="kx-fab" onClick={() => setSheetOpen(true)}>
+                  <SlidersIcon /> Configure {process.short}
+                </button>
+              ) : null}
+            </>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
 
-function KpiTile({ kpi, item }: { kpi: KpiResult; item: ProcessResult }) {
+function SlidersIcon() {
+  return (
+    <svg className="kx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+      <circle cx="16" cy="6" r="2" />
+      <circle cx="10" cy="12" r="2" />
+      <circle cx="18" cy="18" r="2" />
+    </svg>
+  );
+}
+
+/** The inputs for the picked KPI (or every input), with the KPI and the process result moving live on top. */
+function ConfigRail({
+  item,
+  values,
+  setValue,
+  selected,
+  onShowAll,
+  onHover,
+  onClose,
+}: {
+  item: ProcessResult;
+  values: SuiteValues;
+  setValue: (id: string, value: number) => void;
+  selected: string | null;
+  onShowAll: () => void;
+  onHover: (key: string | null) => void;
+  onClose?: () => void;
+}) {
+  const { process } = item;
+  const kpi = selected ? item.kpis.find((entry) => entry.def.code === selected) : undefined;
+  const row = (key: string) => {
+    const found = resolveVar(process.id, key);
+    if (!found) return null;
+    return (
+      <InputRow
+        key={found.id}
+        id={found.id}
+        variable={found.variable}
+        value={values[found.id]}
+        moves={kpisUsing(process, key)}
+        onChange={(value) => setValue(found.id, value)}
+        onHover={(on) => onHover(on ? key : null)}
+      />
+    );
+  };
+
+  return (
+    <div className="kx-config">
+      <header className="kx-config-head">
+        <div>
+          <p className="rx-overline">{kpi ? `Configure ${kpi.def.code}` : "Configure"}</p>
+          <h4>{kpi ? kpi.def.name : `${process.short} inputs`}</h4>
+        </div>
+        {onClose ? (
+          <button type="button" className="kx-close" aria-label="Close inputs" onClick={onClose}>
+            ×
+          </button>
+        ) : null}
+      </header>
+
+      {kpi ? (
+        <div className="kx-live">
+          <strong className={kpi.value < 0 ? "neg" : undefined}>{Number.isFinite(kpi.value) ? <Counter value={kpi.value} format={(value) => kpiText(kpi, value)} /> : "—"}</strong>
+          <code>{kpi.def.formula}</code>
+          {kpi.working && kpi.working !== kpi.def.formula ? <small>= {kpi.working}</small> : null}
+        </div>
+      ) : (
+        <p className="kx-config-hint">Click a KPI to see only the inputs behind it. Everything below updates every KPI as you type or drag.</p>
+      )}
+
+      <dl className="kx-summary">
+        <div>
+          <dt>P-07 value</dt>
+          <dd>
+            <Counter value={item.value} />
+          </dd>
+        </div>
+        <div>
+          <dt>P-08 ROI</dt>
+          <dd>
+            <Counter value={item.roi ?? 0} format={(value) => roiText(value)} />
+          </dd>
+        </div>
+      </dl>
+
+      <div className="kx-inputs">
+        {kpi ? (
+          <>
+            {inputsFor(process, kpi.def.code).map(row)}
+            <button type="button" className="roi-link kx-all" onClick={onShowAll}>
+              Show all {process.variables.length + SHARED_VARS.length} inputs
+            </button>
+          </>
+        ) : (
+          <>
+            {SOURCE_ORDER.map((source) => {
+              const group = process.variables.filter((variable) => variable.source === source);
+              if (group.length === 0) return null;
+              return (
+                <Fragment key={source}>
+                  <h5 className="kx-group">{SOURCE_LABELS[source]}</h5>
+                  {group.map((variable) => row(variable.key))}
+                </Fragment>
+              );
+            })}
+            <h5 className="kx-group">Suite-wide</h5>
+            {SHARED_VARS.map((variable) => row(variable.key))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function tileKeys(onPick: () => void) {
+  return (event: KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    onPick();
+  };
+}
+
+interface TileProps {
+  kpi: KpiResult;
+  item: ProcessResult;
+  selected: boolean;
+  lit: boolean;
+  onPick: () => void;
+}
+
+function KpiTile({ kpi, item, selected, lit, onPick }: TileProps) {
   const { def, value } = kpi;
   const compare = def.compare ? varById(`${item.process.id}.${def.compare.key}`) : null;
   const base = def.compare ? item.get(def.compare.key) : null;
   const better = def.compare && base != null && Number.isFinite(value) ? (def.compare.better === "up" ? value >= base : value <= base) : null;
   const highlight = def.role === "value" || def.role === "roi";
   return (
-    <article className={`kx-tile${highlight ? " hi" : ""}`}>
+    <article
+      className={`kx-tile${highlight ? " hi" : ""}${selected ? " on" : ""}${lit ? " lit" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      aria-label={`${def.code} ${def.name}, ${kpiText(kpi, value)}. Configure its inputs.`}
+      onClick={onPick}
+      onKeyDown={tileKeys(onPick)}
+    >
       <header>
         <span className="kx-code">{def.code}</span>
         <span className="kx-name">{def.name}</span>
+        <SlidersIcon />
       </header>
-      <strong className={value < 0 ? "neg" : undefined}>{def.role === "roi" ? roiText(value) : formatKpi(value, def.format)}</strong>
+      <strong className={value < 0 ? "neg" : undefined}>{Number.isFinite(value) ? <Counter value={value} format={(shown) => kpiText(kpi, shown)} /> : "—"}</strong>
       {compare && base != null ? (
         <span className={`kx-compare ${better ? "good" : "bad"}`}>
           {better ? "▲" : "▼"} vs {def.compare?.key} {formatVar(compare, base)}
@@ -793,18 +999,27 @@ function KpiTile({ kpi, item }: { kpi: KpiResult; item: ProcessResult }) {
   );
 }
 
-function FunnelTile({ kpi, item }: { kpi: KpiResult; item: ProcessResult }) {
+function FunnelTile({ kpi, item, selected, lit, onPick }: TileProps) {
   const funnel = kpi.def.funnel!;
   const counts = funnel.stages.map((key) => item.get(key));
   const top = Math.max(counts[0] || 0, 1);
   const bench = funnel.benchmark ? item.get(funnel.benchmark) : null;
   const gap = bench != null && Number.isFinite(kpi.value) ? (kpi.value - bench) * 100 : null;
   return (
-    <article className="kx-tile kx-funnel">
+    <article
+      className={`kx-tile kx-funnel${selected ? " on" : ""}${lit ? " lit" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      aria-label={`${kpi.def.code} ${kpi.def.name}, end to end ${pct(kpi.value)}. Configure its inputs.`}
+      onClick={onPick}
+      onKeyDown={tileKeys(onPick)}
+    >
       <header>
         <span className="kx-code">{kpi.def.code}</span>
         <span className="kx-name">{kpi.def.name}</span>
         <code>{kpi.def.formula}</code>
+        <SlidersIcon />
       </header>
       <ol>
         {funnel.stages.map((key, index) => (
@@ -900,6 +1115,91 @@ function VolumeSlider({
         <small>
           {num(range.min)} – {num(max)}
         </small>
+      </div>
+    </div>
+  );
+}
+
+/** A drag range around the variable's default: 0–100% for shares, about 3× the default otherwise. */
+function sliderRange(variable: KpiVar, value: number): { min: number; max: number; step: number } {
+  if (variable.unit === "pct") {
+    const max = variable.value >= 0.3 ? 1 : Math.min(1, Math.max(variable.value * 3, 0.05));
+    return { min: 0, max: Math.max(max, value), step: 0.001 };
+  }
+  const max = Math.max(Math.abs(variable.value) * 3, Math.abs(value), 10);
+  const min = variable.unit === "pts" ? -max : 0;
+  if (variable.unit === "num" || variable.unit === "inr") return { min, max, step: Math.max(1, niceStep(max / 300)) };
+  return { min, max, step: max <= 50 ? 0.1 : 1 };
+}
+
+function InputRow({
+  id,
+  variable,
+  value,
+  moves,
+  onChange,
+  onHover,
+}: {
+  id: string;
+  variable: KpiVar;
+  value: number;
+  moves: string[];
+  onChange: (value: number) => void;
+  onHover: (on: boolean) => void;
+}) {
+  const range = sliderRange(variable, value);
+  const fill = ((value - range.min) / Math.max(range.max - range.min, 1e-9)) * 100;
+  const edited = value !== variable.value;
+  return (
+    <div
+      className={`kx-input${edited ? " edited" : ""}`}
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
+      onFocus={() => onHover(true)}
+      onBlur={() => onHover(false)}
+    >
+      <div className="kx-input-head">
+        <label htmlFor={`kx-${id}`}>
+          <span className="kx-code">{variable.key}</span> {variable.label}
+        </label>
+        <span className="roi-field kx-field">
+          {variable.unit === "inr" ? <span>₹</span> : null}
+          <input
+            id={`kx-${id}`}
+            type="number"
+            inputMode="decimal"
+            step={variable.unit === "pct" ? "0.1" : variable.unit === "inr" ? "100" : "1"}
+            value={shownValue(variable, value)}
+            onChange={(event) => {
+              const parsed = parseInput(variable, event.target.value);
+              if (parsed !== null) onChange(parsed);
+            }}
+          />
+          {SUFFIX[variable.unit] ? <span>{SUFFIX[variable.unit]}</span> : null}
+        </span>
+      </div>
+      <input
+        className="rc-range kx-range"
+        type="range"
+        min={range.min}
+        max={range.max}
+        step={range.step}
+        value={value}
+        aria-label={`${variable.key} ${variable.label}`}
+        style={{ "--fill": `${Math.min(Math.max(fill, 0), 100)}%` } as CSSProperties}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      <div className="kx-input-foot">
+        <span className={`roi-tag ${variable.source}`} title={variable.system}>
+          <i aria-hidden="true" />
+          {SOURCE_LABELS[variable.source]}
+        </span>
+        {moves.length ? <small>Moves {moves.join(" · ")}</small> : null}
+        {edited ? (
+          <button type="button" className="roi-link" onClick={() => onChange(variable.value)}>
+            Reset to {formatVar(variable, variable.value)}
+          </button>
+        ) : null}
       </div>
     </div>
   );

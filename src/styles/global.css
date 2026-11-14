@@ -3174,6 +3174,69 @@ td .kx-code { margin-left: 0.4rem; }
 .kx-proc i { width: 0.65rem; height: 0.65rem; border-radius: 50%; flex: none; }
 .kx-score td.neg { color: var(--critical); font-weight: 700; }
 .kx-score th:nth-child(3), .kx-score td:nth-child(3) { min-width: 11rem; }
+
+/* Configure on the spot: KPIs on the left, the inputs behind the picked KPI on the right. */
+.kx-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21.5rem; gap: 1.25rem; align-items: start; }
+.kx-main { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
+.kx-main .kx-grid { grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); }
+.kx-hint { margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--muted); }
+.kx-icon { width: 1rem; height: 1rem; flex: none; }
+.kx-hint .kx-icon { color: var(--c); }
+.kx-tile { cursor: pointer; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms var(--ease-out), background-color 160ms ease; }
+.kx-tile:hover { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); transform: translateY(-1px); }
+.kx-tile:focus-visible { outline: none; box-shadow: var(--ring); }
+.kx-tile header .kx-icon { margin-left: auto; color: var(--muted); opacity: 0.45; transition: opacity 160ms ease, color 160ms ease; }
+.kx-tile:hover header .kx-icon, .kx-tile.on header .kx-icon { opacity: 1; color: var(--c); }
+.kx-funnel header code { margin-left: auto; }
+.kx-funnel header .kx-icon { margin-left: 0.5rem; }
+.kx-tile.lit { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); background: color-mix(in srgb, var(--c) 6%, var(--bg-raised)); }
+.kx-tile.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--bg-raised)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 12px 24px -16px color-mix(in srgb, var(--c) 80%, transparent); }
+
+.kx-rail { position: sticky; top: calc(var(--topbar-height) + 1rem); max-height: calc(100vh - var(--topbar-height) - 2rem); display: flex; border: 1px solid var(--line); border-radius: 1rem; background: var(--bg-raised); box-shadow: 0 18px 40px -28px rgba(16, 32, 40, 0.45); overflow: hidden; }
+.kx-config { display: flex; flex-direction: column; min-height: 0; width: 100%; }
+.kx-config-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; padding: 1rem 1.1rem 0; }
+.kx-config-head h4 { margin: 0.15rem 0 0; font-size: 1rem; line-height: 1.3; }
+.kx-close { flex: none; width: 2rem; height: 2rem; border: 1px solid var(--line); border-radius: 50%; background: var(--bg-raised); color: var(--ink); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.kx-config-hint { margin: 0.5rem 1.1rem 0; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+.kx-live { margin: 0.65rem 1.1rem 0; padding: 0.8rem 0.9rem; border-radius: 0.8rem; background: color-mix(in srgb, var(--c) 9%, var(--bg-raised)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line)); display: flex; flex-direction: column; gap: 0.25rem; }
+.kx-live strong { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.kx-live strong.neg { color: var(--critical); }
+.kx-live code { font-size: 0.74rem; color: var(--ink); }
+.kx-live small { font-size: 0.74rem; color: var(--muted); font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); overflow-wrap: anywhere; }
+.kx-summary { margin: 0.75rem 1.1rem 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.kx-summary div { padding: 0.55rem 0.7rem; border-radius: 0.7rem; background: var(--muted-bg); }
+.kx-summary dt { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.kx-summary dd { margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kx-inputs { flex: 1; min-height: 0; overflow: auto; padding: 0.4rem 1.1rem 1.1rem; margin-top: 0.6rem; border-top: 1px solid var(--line); }
+.kx-inputs .kx-group { margin-top: 0.9rem; }
+.kx-input { padding: 0.75rem 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.45rem; }
+.kx-input:last-of-type { border-bottom: 0; }
+.kx-input-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.kx-input-head label { font-size: 0.82rem; font-weight: 700; line-height: 1.3; min-width: 0; }
+.kx-field { flex: none; width: 8.5rem; }
+.kx-field input { font-size: 0.88rem; font-weight: 700; }
+.kx-input.edited .kx-field { border-color: var(--c); }
+.kx-range { height: 0.35rem; }
+.kx-range::-webkit-slider-thumb { width: 1rem; height: 1rem; border-width: 2px; }
+.kx-input-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+.kx-input-foot small { font-size: 0.72rem; color: var(--muted); }
+.kx-input-foot .roi-link { font-size: 0.72rem; }
+.kx-all { margin-top: 0.8rem; font-size: 0.82rem; }
+
+/* Below the two-column width the rail is a bottom sheet, opened from a tile or the floating button. */
+.kx-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: min(78vh, 40rem); display: flex; background: var(--bg-raised); border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -18px 50px -18px rgba(16, 32, 40, 0.45); transform: translateY(105%); visibility: hidden; transition: transform 300ms var(--ease-out), visibility 0s linear 300ms; }
+.kx-sheet.open { transform: none; visibility: visible; transition: transform 320ms var(--ease-out), visibility 0s; }
+.kx-sheet::before { content: ""; position: absolute; top: 0.45rem; left: 50%; width: 2.5rem; height: 0.25rem; margin-left: -1.25rem; border-radius: 999px; background: var(--line); }
+.kx-sheet .kx-config-head { padding-top: 1.3rem; }
+.kx-scrim { position: fixed; inset: 0; z-index: 59; border: 0; padding: 0; background: rgba(16, 32, 40, 0.18); opacity: 0; pointer-events: none; transition: opacity 240ms ease; }
+.kx-scrim.open { opacity: 1; pointer-events: auto; }
+.kx-fab { position: fixed; right: 1rem; bottom: 1rem; z-index: 58; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.1rem; border: 0; border-radius: 999px; background: var(--brand-gradient); color: #fff; font: inherit; font-size: 0.86rem; font-weight: 700; box-shadow: 0 12px 28px -10px rgba(44, 112, 246, 0.7); cursor: pointer; }
+@media (max-width: 1199px) {
+  .kx-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1200px) {
+  .kx-sheet, .kx-scrim, .kx-fab { display: none; }
+}
 .kx-score td:first-child { min-width: 9rem; }
 .kx-build table code { font-size: 0.74rem; color: var(--ink); }
 .kx-build td .kx-sub { max-width: 22rem; }

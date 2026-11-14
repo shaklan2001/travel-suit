@@ -704,6 +704,30 @@ export function working(formula: string, process: ProcessRoi, v: Get, k: Done): 
   });
 }
 
+/**
+ * The variables a KPI reads, in the order the formula uses them. [P-xx] references are followed
+ * to their own inputs, P-07 reads its direct and unlocked parts, and a funnel reads its stages.
+ */
+export function inputsFor(process: ProcessRoi, code: string, seen = new Set<string>()): string[] {
+  if (seen.has(code)) return [];
+  seen.add(code);
+  const kpi = process.kpis.find((item) => item.code === code);
+  if (!kpi) return [];
+  if (kpi.funnel) return [...kpi.funnel.stages, ...(kpi.funnel.benchmark ? [kpi.funnel.benchmark] : [])];
+  const formula = code === "P-07" ? `${process.direct.formula} ${process.unlocked.formula}` : kpi.formula;
+  const keys: string[] = [];
+  for (const token of formula.match(TOKEN) ?? []) {
+    const found = token.startsWith("[") ? inputsFor(process, token.slice(1, -1), seen) : [token];
+    for (const key of found) if (!keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+/** The KPIs that move when a variable changes, directly or through another KPI. */
+export function kpisUsing(process: ProcessRoi, key: string): string[] {
+  return process.kpis.filter((kpi) => inputsFor(process, kpi.code).includes(key)).map((kpi) => kpi.code);
+}
+
 /* ───────── results ───────── */
 
 export interface KpiResult {
