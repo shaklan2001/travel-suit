@@ -1,3 +1,5 @@
+import { identityOf } from "../../data/team";
+import { WorkerAvatar } from "../../components/ui/WorkerAvatar";
 import { AUTONOMY_LABELS, type AgentCard, type AgentKind, type Autonomy, type ProcessModule } from "../../data/types";
 
 const GROUPS: { kind: AgentKind; title: string; text: string }[] = [
@@ -66,24 +68,18 @@ export function SquadPanel({ processModule }: { processModule: ProcessModule }) 
 }
 
 function AgentTile({ agent }: { agent: AgentCard }) {
-  const initials = agent.name
-    .split(/[\s·]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
+  const identity = identityOf(agent);
   const version = /^\d/.test(agent.version) ? `v${agent.version}` : agent.version;
 
   return (
     <article className="agent-card">
       <header className="agent-head">
-        <span className="agent-avatar" aria-hidden="true">
-          {initials}
-        </span>
+        <WorkerAvatar identity={identity} size="md" online />
         <div>
-          <h3>{agent.name}</h3>
-          <p className="meta">{agent.role}</p>
+          <h3>{identity.name}</h3>
+          <p className="meta">
+            <b className="team-title">{identity.title}</b> · {agent.role}
+          </p>
         </div>
         <span className="agent-live">
           <i aria-hidden="true" /> Live · {version}

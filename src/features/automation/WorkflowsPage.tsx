@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PROCESSES } from "../../data/book";
+import { agentsForLabel, identityOf } from "../../data/team";
+import { WorkerAvatar } from "../../components/ui/WorkerAvatar";
 import {
   MINUTES_SAVED_PER_RUN,
   NODE_LABELS,
@@ -126,11 +128,33 @@ function WorkflowCard({ workflow }: { workflow: Workflow }) {
               <i aria-hidden="true" /> {NODE_LABELS[node.kind]}
             </span>
             <strong>{node.label}</strong>
+            <FlowCrew label={node.label} kind={node.kind} />
             {node.detail ? <small>{node.detail}</small> : null}
           </li>
         ))}
       </ol>
       {workflow.statusNote ? <p className="note workflow-note">{workflow.statusNote}</p> : null}
     </article>
+  );
+}
+
+/** Who picks up this step: their faces and names under the step label. */
+function FlowCrew({ label, kind }: { label: string; kind: FlowNodeKind }) {
+  if (kind !== "worker" && kind !== "voice" && kind !== "chat") {
+    return null;
+  }
+  const crew = agentsForLabel(label).map(identityOf);
+  if (crew.length === 0) {
+    return null;
+  }
+  return (
+    <span className="flow-crew">
+      <span className="flow-crew-faces">
+        {crew.map((identity) => (
+          <WorkerAvatar key={identity.seed} identity={identity} size="xs" />
+        ))}
+      </span>
+      <span>{crew.map((identity) => identity.name).join(" & ")}</span>
+    </span>
   );
 }

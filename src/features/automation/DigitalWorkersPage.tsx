@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { PROCESSES } from "../../data/book";
 import { AUTONOMY_LABELS, type AgentCard, type ProcessModule } from "../../data/types";
+import { identityOf } from "../../data/team";
 import { WORKFLOWS } from "../../data/workflows";
+import { WorkerAvatar } from "../../components/ui/WorkerAvatar";
 
 type WorkforceFilter = "all" | "talk" | "work";
 
@@ -56,7 +58,7 @@ export function DigitalWorkersPage() {
         <p className="kicker">Automation</p>
         <h1>Digital workers</h1>
         <p className="lede">
-          Voice and chat agents talk to travellers. Worker agents do the system work behind them. Workflows chain them
+          Meet the team. Voice and chat agents talk to travellers; worker agents do the system work behind them. Workflows chain them
           together, and each one only goes as far as its autonomy level allows.
         </p>
       </header>
@@ -111,63 +113,55 @@ function RosterSection({ title, text, workers }: { title: string; text: string; 
         <h2>{title}</h2>
         <p className="meta">{text}</p>
       </div>
-      <div className="card table-wrap">
-        <table className="roster">
-          <thead>
-            <tr>
-              <th>Worker</th>
-              <th>Channels</th>
-              <th>Autonomy</th>
-              <th>Processes</th>
-              <th>Workflows</th>
-            </tr>
-          </thead>
-          <tbody>
-            {workers.map(({ agent, modules, workflows }) => (
-              <tr key={agent.name}>
-                <td>
-                  <span className="roster-name">
-                    <span className="agent-avatar small" aria-hidden="true">
-                      {agent.name
-                        .split(/[\s·]+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((part) => part[0])
-                        .join("")
-                        .toUpperCase()}
-                    </span>
-                    <span>
-                      <strong>{agent.name}</strong>
-                      <small>{agent.role}</small>
-                    </span>
-                  </span>
-                </td>
-                <td>
-                  <span className="agent-chips">
-                    {agent.channels.map((channel) => (
-                      <span className="chip channel" key={channel}>
-                        {channel}
-                      </span>
-                    ))}
-                  </span>
-                </td>
-                <td>
-                  <span className={`autonomy-badge ${agent.autonomy}`}>{AUTONOMY_LABELS[agent.autonomy]}</span>
-                </td>
-                <td>
-                  {modules.map((processModule, index) => (
-                    <span key={processModule.id}>
-                      {index > 0 ? ", " : ""}
-                      <Link href={`/${processModule.id}?view=squad`}>{processModule.menuLabel}</Link>
-                    </span>
-                  ))}
-                </td>
-                <td>{workflows > 0 ? workflows : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="team-grid">
+        {workers.map((worker) => (
+          <TeamCard key={worker.agent.name} worker={worker} />
+        ))}
       </div>
     </section>
+  );
+}
+
+function TeamCard({ worker: { agent, modules, workflows } }: { worker: Worker }) {
+  const identity = identityOf(agent);
+  return (
+    <article className="team-card" tabIndex={0}>
+      <header className="team-card-head">
+        <WorkerAvatar identity={identity} size="lg" online />
+        <div>
+          <h3>{identity.name}</h3>
+          <p className="team-title">{identity.title}</p>
+          <p className="meta">{agent.role}</p>
+        </div>
+      </header>
+
+      <div className="team-quote">
+        <p>
+          <span>Hi, I&apos;m {identity.firstName}.</span>{" "}
+          {agent.summary}
+        </p>
+      </div>
+
+      <div className="agent-chips">
+        {agent.channels.map((channel) => (
+          <span className="chip channel" key={channel}>
+            {channel}
+          </span>
+        ))}
+      </div>
+
+      <footer className="team-card-foot">
+        <span className={`autonomy-badge ${agent.autonomy}`}>{AUTONOMY_LABELS[agent.autonomy]}</span>
+        <span className="team-processes">
+          {modules.map((processModule, index) => (
+            <span key={processModule.id}>
+              {index > 0 ? ", " : ""}
+              <Link href={`/${processModule.id}?view=squad`}>{processModule.menuLabel}</Link>
+            </span>
+          ))}
+          {workflows > 0 ? <small> · {workflows} workflow{workflows === 1 ? "" : "s"}</small> : null}
+        </span>
+      </footer>
+    </article>
   );
 }
