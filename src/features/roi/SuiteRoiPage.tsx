@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   applySize,
+  computeProcess,
   inputsFor,
   kpisUsing,
   computeSuite,
@@ -84,8 +85,14 @@ export function SuiteRoiPage() {
   const [size, setSize] = useState<string>("established");
   const [loaded, setLoaded] = useState(false);
   const [active, setActive] = useState<string>(PROCESSES_ROI[0].id);
-  const r = useMemo(() => computeSuite(values, enabled), [values, enabled]);
+  // Charts, the hero and the scorecard follow a deferred copy, so a slider drag repaints only the
+  // open process panel at once and the suite views catch up when the browser is free.
+  const deferredValues = useDeferredValue(values);
+  const deferredEnabled = useDeferredValue(enabled);
+  const r = useMemo(() => computeSuite(deferredValues, deferredEnabled), [deferredValues, deferredEnabled]);
   const curve = useMemo(() => yearCurve(r), [r]);
+  const activeProcess = PROCESSES_ROI.find((process) => process.id === active) ?? PROCESSES_ROI[0];
+  const live = useMemo(() => computeProcess(activeProcess, values, enabled[activeProcess.id] !== false), [activeProcess, values, enabled]);
 
   useEffect(() => {
     try {
@@ -105,28 +112,37 @@ export function SuiteRoiPage() {
 
   useEffect(() => {
     if (!loaded) return;
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify({ values, enabled, size }));
-    } catch {
-      // Edits last for this visit only.
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify({ values, enabled, size }));
+      } catch {
+        // Edits last for this visit only.
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
   }, [values, enabled, size, loaded]);
 
-  const setValue = (id: string, value: number) => {
+  const setValue = useCallback((id: string, value: number) => {
     setValues((current) => ({ ...current, [id]: value }));
     setSize("custom");
-  };
-  const toggle = (id: string) => setEnabled((current) => ({ ...current, [id]: current[id] === false }));
+  }, []);
+  const resetProcess = useCallback((processId: string) => {
+    setValues((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(DEFAULTS)) if (key.startsWith(`${processId}.`)) next[key] = DEFAULTS[key];
+      return next;
+    });
+  }, []);
+  const toggle = useCallback((id: string) => setEnabled((current) => ({ ...current, [id]: current[id] === false })), []);
   const pickSize = (id: string, factor: number) => {
     setSize(id);
     setValues((current) => applySize(current, factor));
   };
-  const open = (id: string) => {
+  const open = useCallback((id: string) => {
     setActive(id);
     document.getElementById("roi-calculator")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  }, []);
   const on = r.processes.filter((item) => item.enabled);
-  const current = r.processes.find((item) => item.process.id === active) ?? r.processes[0];
   const year = curve[curve.length - 1];
 
   return (
@@ -319,15 +335,16 @@ export function SuiteRoiPage() {
           ))}
         </div>
         <ProcessPanel
-          key={current.process.id}
-          item={current}
+          key={live.process.id}
+          item={live}
           values={values}
           setValue={setValue}
           setVolume={(next) => {
-            setValues((state) => setVolume(state, current.process, next));
+            setValues((state) => setVolume(state, live.process, next));
             setSize("custom");
           }}
-          toggle={() => toggle(current.process.id)}
+          toggle={() => toggle(live.process.id)}
+          resetProcess={() => resetProcess(live.process.id)}
         />
       </section>
 
@@ -363,7 +380,7 @@ function niceStep(rough: number): number {
   return nice * power;
 }
 
-function YearChart({ points }: { points: YearPoint[] }) {
+const YearChart = memo(function YearChart({ points }: { points: YearPoint[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const raw = Math.max(...points.map((point) => Math.max(point.earned, point.paid)), 1);
   const step = niceStep(raw / 4);
@@ -449,9 +466,9 @@ function YearChart({ points }: { points: YearPoint[] }) {
       </div>
     </div>
   );
-}
+});
 
-function Donut({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void }) {
+const Donut = memo(function Donut({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void }) {
   const [hover, setHover] = useState<string | null>(null);
   const slices = FAMILIES.map((family) => {
     const members = r.processes.filter((item) => item.enabled && item.process.family === family.id);
@@ -514,9 +531,9 @@ function Donut({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void }) 
       </ul>
     </div>
   );
-}
+});
 
-function SplitBars({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void }) {
+const SplitBars = memo(function SplitBars({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void }) {
   const rows = r.processes.filter((item) => item.enabled);
   if (rows.length === 0) return <p className="rx-empty">Turn on a process to see its direct and unlocked value.</p>;
   const max = Math.max(...rows.map((item) => Math.max(item.direct, 0) + Math.max(item.unlocked, 0)), 1);
@@ -546,9 +563,9 @@ function SplitBars({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void
       </div>
     </div>
   );
-}
+});
 
-function Scorecard({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void }) {
+const Scorecard = memo(function Scorecard({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void }) {
   return (
     <div className="table-wrap">
       <table className="rc-table kx-score">
@@ -606,7 +623,7 @@ function Scorecard({ r, onPick }: { r: SuiteResult; onPick: (id: string) => void
       </table>
     </div>
   );
-}
+});
 
 /* ───────── process calculator ───────── */
 
@@ -636,18 +653,22 @@ function resolveVar(processId: string, key: string): { id: string; variable: Kpi
 
 const kpiText = (kpi: KpiResult, value: number) => (kpi.def.role === "roi" ? roiText(value) : formatKpi(value, kpi.def.format));
 
+type RailMode = "kpi" | "all";
+
 function ProcessPanel({
   item,
   values,
   setValue,
   setVolume: onVolume,
   toggle,
+  resetProcess,
 }: {
   item: ProcessResult;
   values: SuiteValues;
   setValue: (id: string, value: number) => void;
   setVolume: (value: number) => void;
   toggle: () => void;
+  resetProcess: () => void;
 }) {
   const { process } = item;
   const color = familyColor(process.family);
@@ -658,29 +679,30 @@ function ProcessPanel({
   const p07 = item.kpis.find((kpi) => kpi.def.code === "P-07");
   const p08 = item.kpis.find((kpi) => kpi.def.code === "P-08");
   const wide = useWide();
-  const [selected, setSelected] = useState<string | null>(null);
+  // The rail opens on P-07, the headline, so it never starts as a wall of every input.
+  const [selected, setSelected] = useState<string>("P-07");
+  const [mode, setMode] = useState<RailMode>("kpi");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const lit = useMemo(() => (hoverKey ? new Set(kpisUsing(process, hoverKey)) : null), [hoverKey, process]);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setSelected(null);
-      setSheetOpen(false);
+      if (event.key === "Escape") setSheetOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const pick = (code: string) => {
-    setSelected((current) => (current === code && (wide || sheetOpen) ? null : code));
+    setSelected(code);
+    setMode("kpi");
     setSheetOpen(true);
   };
   const tileProps = (kpi: KpiResult) => ({
     kpi,
     item,
-    selected: selected === kpi.def.code,
+    selected: mode === "kpi" && selected === kpi.def.code,
     lit: lit?.has(kpi.def.code) ?? false,
     onPick: () => pick(kpi.def.code),
   });
@@ -691,8 +713,10 @@ function ProcessPanel({
       values={values}
       setValue={setValue}
       selected={selected}
-      onShowAll={() => setSelected(null)}
+      mode={mode}
+      setMode={setMode}
       onHover={setHoverKey}
+      resetProcess={resetProcess}
       onClose={wide ? undefined : () => setSheetOpen(false)}
     />
   );
@@ -719,9 +743,7 @@ function ProcessPanel({
         </div>
         <div className="rx-result">
           <span>P-07 · Total value created</span>
-          <strong>
-            <Counter value={item.value} />
-          </strong>
+          <strong>{inr(item.value)}</strong>
           <small>
             a month · P-08 ROI {roiText(item.roi)} on C4 {inr(item.investment)}
           </small>
@@ -730,11 +752,10 @@ function ProcessPanel({
 
       <div className="kx-layout">
         <div className="kx-main">
-          <p className="kx-hint">
-            <SlidersIcon /> Click any KPI to change the inputs behind it and watch it move.
-          </p>
           <section aria-label="Pulse KPIs">
-            <h4 className="kx-h">Pulse</h4>
+            <h4 className="kx-h">
+              Pulse <span>Click a KPI to tune the inputs behind it</span>
+            </h4>
             <div className="kx-grid">
               {pulse.map((kpi) => (
                 <KpiTile key={kpi.def.code} {...tileProps(kpi)} />
@@ -843,48 +864,76 @@ function SlidersIcon() {
   );
 }
 
-/** The inputs for the picked KPI (or every input), with the KPI and the process result moving live on top. */
+type SourceFilter = Source | "all" | "edited";
+
+/**
+ * The inspector beside the KPIs. "This KPI" lists only the inputs behind the picked KPI, with its
+ * value and working on top. "All inputs" adds a search and a source filter so a long list stays
+ * easy to scan. P-07 and P-08 sit in the footer and move as you drag.
+ */
 function ConfigRail({
   item,
   values,
   setValue,
   selected,
-  onShowAll,
+  mode,
+  setMode,
   onHover,
+  resetProcess,
   onClose,
 }: {
   item: ProcessResult;
   values: SuiteValues;
   setValue: (id: string, value: number) => void;
-  selected: string | null;
-  onShowAll: () => void;
+  selected: string;
+  mode: RailMode;
+  setMode: (mode: RailMode) => void;
   onHover: (key: string | null) => void;
+  resetProcess: () => void;
   onClose?: () => void;
 }) {
   const { process } = item;
-  const kpi = selected ? item.kpis.find((entry) => entry.def.code === selected) : undefined;
-  const row = (key: string) => {
-    const found = resolveVar(process.id, key);
-    if (!found) return null;
-    return (
-      <InputRow
-        key={found.id}
-        id={found.id}
-        variable={found.variable}
-        value={values[found.id]}
-        moves={kpisUsing(process, key)}
-        onChange={(value) => setValue(found.id, value)}
-        onHover={(on) => onHover(on ? key : null)}
-      />
-    );
-  };
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<SourceFilter>("all");
+  const kpi = item.kpis.find((entry) => entry.def.code === selected);
+  const all = useMemo(() => [...process.variables.map((variable) => variable.key), ...SHARED_VARS.map((variable) => variable.key)], [process]);
+  const resolved = useMemo(() => all.map((key) => resolveVar(process.id, key)).filter((entry): entry is { id: string; variable: KpiVar } => entry !== null), [all, process.id]);
+  const isEdited = (entry: { id: string; variable: KpiVar }) => values[entry.id] !== entry.variable.value;
+  const editedCount = resolved.filter((entry) => entry.id.startsWith(`${process.id}.`) && isEdited(entry)).length;
+  const sources = SOURCE_ORDER.filter((source) => resolved.some((entry) => entry.variable.source === source));
+
+  const shown = (() => {
+    if (mode === "kpi") return inputsFor(process, selected).map((key) => resolveVar(process.id, key)).filter((entry): entry is { id: string; variable: KpiVar } => entry !== null);
+    const needle = query.trim().toLowerCase();
+    return resolved.filter((entry) => {
+      if (filter === "edited" && !isEdited(entry)) return false;
+      if (filter !== "all" && filter !== "edited" && entry.variable.source !== filter) return false;
+      if (!needle) return true;
+      return entry.variable.key.toLowerCase() === needle || entry.variable.label.toLowerCase().includes(needle) || entry.variable.meaning.toLowerCase().includes(needle);
+    });
+  })();
+
+  const row = (entry: { id: string; variable: KpiVar }) => (
+    <InputRow
+      key={entry.id}
+      id={entry.id}
+      variable={entry.variable}
+      value={values[entry.id]}
+      onChange={(value) => setValue(entry.id, value)}
+      onHover={(on) => onHover(on ? entry.variable.key : null)}
+    />
+  );
 
   return (
     <div className="kx-config">
       <header className="kx-config-head">
-        <div>
-          <p className="rx-overline">{kpi ? `Configure ${kpi.def.code}` : "Configure"}</p>
-          <h4>{kpi ? kpi.def.name : `${process.short} inputs`}</h4>
+        <div className="kx-seg" role="tablist" aria-label="Inputs to show">
+          <button type="button" role="tab" aria-selected={mode === "kpi"} onClick={() => setMode("kpi")}>
+            {selected}
+          </button>
+          <button type="button" role="tab" aria-selected={mode === "all"} onClick={() => setMode("all")}>
+            All inputs <span>{resolved.length}</span>
+          </button>
         </div>
         {onClose ? (
           <button type="button" className="kx-close" aria-label="Close inputs" onClick={onClose}>
@@ -893,56 +942,73 @@ function ConfigRail({
         ) : null}
       </header>
 
-      {kpi ? (
+      {mode === "kpi" && kpi ? (
         <div className="kx-live">
-          <strong className={kpi.value < 0 ? "neg" : undefined}>{Number.isFinite(kpi.value) ? <Counter value={kpi.value} format={(value) => kpiText(kpi, value)} /> : "—"}</strong>
-          <code>{kpi.def.formula}</code>
-          {kpi.working && kpi.working !== kpi.def.formula ? <small>= {kpi.working}</small> : null}
+          <span className="kx-live-name">
+            <span className="kx-code">{kpi.def.code}</span> {kpi.def.name}
+          </span>
+          <strong className={kpi.value < 0 ? "neg" : undefined}>{kpiText(kpi, kpi.value)}</strong>
+          {kpi.def.funnel ? (
+            <code>{kpi.def.formula}</code>
+          ) : (
+            <code>
+              {kpi.def.formula}
+              {kpi.working && kpi.working !== kpi.def.formula ? <em>= {kpi.working}</em> : null}
+            </code>
+          )}
         </div>
-      ) : (
-        <p className="kx-config-hint">Click a KPI to see only the inputs behind it. Everything below updates every KPI as you type or drag.</p>
-      )}
+      ) : null}
 
-      <dl className="kx-summary">
-        <div>
-          <dt>P-07 value</dt>
-          <dd>
-            <Counter value={item.value} />
-          </dd>
-        </div>
-        <div>
-          <dt>P-08 ROI</dt>
-          <dd>
-            <Counter value={item.roi ?? 0} format={(value) => roiText(value)} />
-          </dd>
-        </div>
-      </dl>
-
-      <div className="kx-inputs">
-        {kpi ? (
-          <>
-            {inputsFor(process, kpi.def.code).map(row)}
-            <button type="button" className="roi-link kx-all" onClick={onShowAll}>
-              Show all {process.variables.length + SHARED_VARS.length} inputs
-            </button>
-          </>
-        ) : (
-          <>
-            {SOURCE_ORDER.map((source) => {
-              const group = process.variables.filter((variable) => variable.source === source);
-              if (group.length === 0) return null;
+      {mode === "all" ? (
+        <div className="kx-filter">
+          <input type="search" placeholder="Find an input, e.g. bookings or BL1" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Find an input" />
+          <div className="kx-chips" role="group" aria-label="Filter by source">
+            {(["all", ...sources, "edited"] as SourceFilter[]).map((option) => {
+              const count =
+                option === "all" ? resolved.length : option === "edited" ? resolved.filter(isEdited).length : resolved.filter((entry) => entry.variable.source === option).length;
+              if (option === "edited" && count === 0) return null;
               return (
-                <Fragment key={source}>
-                  <h5 className="kx-group">{SOURCE_LABELS[source]}</h5>
-                  {group.map((variable) => row(variable.key))}
-                </Fragment>
+                <button key={option} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)}>
+                  {option === "all" ? "All" : option === "edited" ? "Changed" : SOURCE_LABELS[option]}
+                  <span>{count}</span>
+                </button>
               );
             })}
-            <h5 className="kx-group">Suite-wide</h5>
-            {SHARED_VARS.map((variable) => row(variable.key))}
-          </>
-        )}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="kx-inputs">
+        {shown.length === 0 ? <p className="kx-empty">No input matches “{query}”.</p> : null}
+        {mode === "all" && filter === "all" && !query.trim()
+          ? [...sources.map((source) => ({ title: SOURCE_LABELS[source], entries: shown.filter((entry) => entry.id.startsWith(`${process.id}.`) && entry.variable.source === source) })), { title: "Suite-wide", entries: shown.filter((entry) => entry.id.startsWith("shared.")) }]
+              .filter((group) => group.entries.length)
+              .map((group) => (
+                <Fragment key={group.title}>
+                  <h5 className="kx-group">{group.title}</h5>
+                  {group.entries.map(row)}
+                </Fragment>
+              ))
+          : shown.map(row)}
       </div>
+
+      <footer className="kx-config-foot">
+        <dl>
+          <div>
+            <dt>P-07</dt>
+            <dd>{inr(item.value)}</dd>
+          </div>
+          <div>
+            <dt>P-08 ROI</dt>
+            <dd>{roiText(item.roi)}</dd>
+          </div>
+        </dl>
+        {editedCount ? (
+          <button type="button" className="roi-link" onClick={resetProcess}>
+            Reset {editedCount} changed
+          </button>
+        ) : null}
+      </footer>
     </div>
   );
 }
@@ -963,6 +1029,7 @@ interface TileProps {
   onPick: () => void;
 }
 
+/** A compact, even-height KPI card. The full working lives in the rail once the KPI is picked. */
 function KpiTile({ kpi, item, selected, lit, onPick }: TileProps) {
   const { def, value } = kpi;
   const compare = def.compare ? varById(`${item.process.id}.${def.compare.key}`) : null;
@@ -975,26 +1042,24 @@ function KpiTile({ kpi, item, selected, lit, onPick }: TileProps) {
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${def.code} ${def.name}, ${kpiText(kpi, value)}. Configure its inputs.`}
+      aria-label={`${def.code} ${def.name}, ${kpiText(kpi, value)}. Tune its inputs.`}
+      title={kpi.working ? `${def.formula} = ${kpi.working}` : def.formula}
       onClick={onPick}
       onKeyDown={tileKeys(onPick)}
     >
       <header>
         <span className="kx-code">{def.code}</span>
         <span className="kx-name">{def.name}</span>
-        <SlidersIcon />
       </header>
-      <strong className={value < 0 ? "neg" : undefined}>{Number.isFinite(value) ? <Counter value={value} format={(shown) => kpiText(kpi, shown)} /> : "—"}</strong>
+      <strong className={value < 0 ? "neg" : undefined}>{kpiText(kpi, value)}</strong>
       {compare && base != null ? (
         <span className={`kx-compare ${better ? "good" : "bad"}`}>
           {better ? "▲" : "▼"} vs {def.compare?.key} {formatVar(compare, base)}
         </span>
-      ) : null}
-      <small>{def.meaning}</small>
-      <code title={kpi.working}>
-        {def.formula}
-        {kpi.working && kpi.working !== def.formula ? <em> = {kpi.working}</em> : null}
-      </code>
+      ) : (
+        <small>{def.meaning}</small>
+      )}
+      <code>{def.formula}</code>
     </article>
   );
 }
@@ -1011,15 +1076,22 @@ function FunnelTile({ kpi, item, selected, lit, onPick }: TileProps) {
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${kpi.def.code} ${kpi.def.name}, end to end ${pct(kpi.value)}. Configure its inputs.`}
+      aria-label={`${kpi.def.code} ${kpi.def.name}, end to end ${pct(kpi.value)}. Tune its inputs.`}
       onClick={onPick}
       onKeyDown={tileKeys(onPick)}
     >
       <header>
         <span className="kx-code">{kpi.def.code}</span>
         <span className="kx-name">{kpi.def.name}</span>
-        <code>{kpi.def.formula}</code>
-        <SlidersIcon />
+        <span className="kx-funnel-end">
+          End to end <b>{pct(kpi.value)}</b>
+          {bench != null ? (
+            <span className={`kx-compare ${gap != null && gap >= 0 ? "good" : "bad"}`}>
+              {" "}
+              {gap != null ? formatKpi(gap, "pp") : "—"} vs {funnel.benchmark}
+            </span>
+          ) : null}
+        </span>
       </header>
       <ol>
         {funnel.stages.map((key, index) => (
@@ -1028,23 +1100,13 @@ function FunnelTile({ kpi, item, selected, lit, onPick }: TileProps) {
               {funnel.labels[index]} <em>{key}</em>
             </span>
             <span className="kx-funnel-track">
-              <i style={{ width: `${Math.max((counts[index] / top) * 100, counts[index] ? 1.5 : 0)}%` }} />
+              <i style={{ transform: `scaleX(${Math.min(counts[index] / top, 1)})` }} />
             </span>
             <b>{num(counts[index])}</b>
             <small>{index ? pct(counts[index] / Math.max(counts[index - 1], 1)) : ""}</small>
           </li>
         ))}
       </ol>
-      <p>
-        End to end <b>{pct(kpi.value)}</b>
-        {bench != null ? (
-          <>
-            {" "}
-            · benchmark {funnel.benchmark} {pct(bench)} ·{" "}
-            <span className={`kx-compare ${gap != null && gap >= 0 ? "good" : "bad"}`}>{gap != null ? formatKpi(gap, "pp") : "—"} gap</span>
-          </>
-        ) : null}
-      </p>
     </article>
   );
 }
@@ -1132,18 +1194,17 @@ function sliderRange(variable: KpiVar, value: number): { min: number; max: numbe
   return { min, max, step: max <= 50 ? 0.1 : 1 };
 }
 
+/** One input: source dot, code, label, and the value on one line, with a thin slider underneath. */
 function InputRow({
   id,
   variable,
   value,
-  moves,
   onChange,
   onHover,
 }: {
   id: string;
   variable: KpiVar;
   value: number;
-  moves: string[];
   onChange: (value: number) => void;
   onHover: (on: boolean) => void;
 }) {
@@ -1152,16 +1213,23 @@ function InputRow({
   const edited = value !== variable.value;
   return (
     <div
-      className={`kx-input${edited ? " edited" : ""}`}
+      className={`kx-row${edited ? " edited" : ""}`}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
       onFocus={() => onHover(true)}
       onBlur={() => onHover(false)}
     >
-      <div className="kx-input-head">
-        <label htmlFor={`kx-${id}`}>
-          <span className="kx-code">{variable.key}</span> {variable.label}
+      <div className="kx-row-top">
+        <i className={`kx-src ${variable.source}`} title={`${SOURCE_LABELS[variable.source]} · ${variable.system}`} aria-hidden="true" />
+        <label htmlFor={`kx-${id}`} title={`${variable.label}. ${variable.meaning} Source: ${variable.system}.`}>
+          <span className="kx-code">{variable.key}</span>
+          <span className="kx-label">{variable.label}</span>
         </label>
+        {edited ? (
+          <button type="button" className="kx-undo" title={`Reset to ${formatVar(variable, variable.value)}`} aria-label={`Reset ${variable.label} to ${formatVar(variable, variable.value)}`} onClick={() => onChange(variable.value)}>
+            ↺
+          </button>
+        ) : null}
         <span className="roi-field kx-field">
           {variable.unit === "inr" ? <span>₹</span> : null}
           <input
@@ -1179,7 +1247,7 @@ function InputRow({
         </span>
       </div>
       <input
-        className="rc-range kx-range"
+        className="kx-range"
         type="range"
         min={range.min}
         max={range.max}
@@ -1189,18 +1257,6 @@ function InputRow({
         style={{ "--fill": `${Math.min(Math.max(fill, 0), 100)}%` } as CSSProperties}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <div className="kx-input-foot">
-        <span className={`roi-tag ${variable.source}`} title={variable.system}>
-          <i aria-hidden="true" />
-          {SOURCE_LABELS[variable.source]}
-        </span>
-        {moves.length ? <small>Moves {moves.join(" · ")}</small> : null}
-        {edited ? (
-          <button type="button" className="roi-link" onClick={() => onChange(variable.value)}>
-            Reset to {formatVar(variable, variable.value)}
-          </button>
-        ) : null}
-      </div>
     </div>
   );
 }
