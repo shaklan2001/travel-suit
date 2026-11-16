@@ -3607,7 +3607,7 @@ td .kx-code { margin-left: 0.4rem; }
 /* Team grid on the Digital workers page */
 .team-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17.5rem, 100%), 1fr));
   gap: 0.9rem;
 }
 .team-card {
@@ -3697,4 +3697,121 @@ td .kx-code { margin-left: 0.4rem; }
 @media (prefers-reduced-motion: reduce) {
   .team-card, .worker-avatar::before, .worker-status::after, .wa-eyes, .wa-tail { animation: none !important; }
   .team-card, .worker-avatar-face, .wa-person { transition: none; }
+}
+
+/* ---------- Featured nav link: Travel Agents ---------- */
+.nav-link-featured { color: var(--accent); font-weight: 600; }
+.nav-link-featured .nav-icon { color: var(--accent); animation: nav-twinkle 3.2s ease-in-out infinite; }
+.nav-link-featured:not([aria-current="page"]) {
+  background: linear-gradient(to right, color-mix(in srgb, #2c70f6 7%, transparent), color-mix(in srgb, #00ccc5 4%, transparent));
+}
+.nav-badge {
+  margin-left: auto;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-gradient);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+@keyframes nav-twinkle { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.12) rotate(12deg); } }
+
+/* ---------- Travel Agents page ---------- */
+.crew-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+  padding: 1rem 1.2rem;
+  margin-bottom: 1.2rem;
+}
+.crew-banner-faces { display: flex; align-items: center; padding-left: 0.4rem; }
+.crew-banner-face { margin-left: -0.55rem; transition: transform 240ms var(--ease-out), margin 240ms var(--ease-out); }
+.crew-banner-face:hover { transform: translateY(-4px); margin: 0 0.25rem; z-index: 1; }
+.crew-banner-more {
+  margin-left: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.crew-banner-text { flex: 1 1 14rem; display: flex; flex-direction: column; gap: 0.1rem; }
+.crew-banner-text strong { display: inline-flex; align-items: center; gap: 0.45rem; }
+.crew-live-dot {
+  position: relative;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.crew-live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: wa-pulse 2.4s ease-out infinite; }
+.crew-jump { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.crew-jump .chip { text-decoration: none; transition: background 160ms ease, color 160ms ease; }
+.crew-jump .chip:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+
+.crew-card { padding: 0; margin-bottom: 1.2rem; overflow: hidden; scroll-margin-top: 1.5rem; }
+.crew-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.95rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.crew-card-head h2 { margin: 0; font-size: 1.08rem; }
+.crew-card-head h2 a { color: inherit; text-decoration: none; }
+.crew-card-head h2 a:hover { color: var(--accent); }
+.crew-bot { width: 1.25rem; height: 1.25rem; color: var(--accent); flex: none; }
+.crew-card:hover .crew-bot { animation: crew-bob 1.2s ease-in-out infinite; }
+.crew-card-count { margin-left: auto; display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; color: var(--muted); }
+.crew-card-body { padding: 1rem 1.25rem 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.crew-desc { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.crew-group-title {
+  margin: 0 0 0.55rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 0.75rem; }
+.crew-tile { gap: 0.55rem; padding: 0.9rem 1rem; }
+.crew-tile::before { height: 3.6rem; }
+.crew-tile:hover::before, .crew-tile:focus-visible::before { height: 4.4rem; }
+.crew-tile-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; }
+.crew-tile-head h3 { margin: 0; font-size: 0.98rem; }
+.crew-tile-head .meta { margin: 0; font-size: 0.78rem; }
+.crew-label {
+  margin: 0 0 0.05rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.crew-summary { margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }
+.crew-tile-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+/* "Typing" dots: the agent is mid-task */
+.crew-working {
+  align-self: start;
+  display: inline-flex;
+  gap: 3px;
+  padding: 0.35rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+.crew-working i { width: 4px; height: 4px; border-radius: 50%; background: var(--ok); animation: crew-type 1.3s ease-in-out infinite; }
+.crew-working i:nth-child(2) { animation-delay: 0.18s; }
+.crew-working i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes crew-type { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-3px); opacity: 1; } }
+@keyframes crew-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px) rotate(-6deg); } }
+
+@media (max-width: 640px) {
+  .crew-card-count .flow-crew-faces { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-link-featured .nav-icon, .crew-live-dot::after, .crew-working i, .crew-card:hover .crew-bot { animation: none; }
 }

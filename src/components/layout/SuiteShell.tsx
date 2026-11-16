@@ -10,7 +10,10 @@ import { SuiteNavLink } from "./SuiteNavLink";
 
 const NAV_GROUPS = ["Plan", "Book", "Care", "Audit"] as const;
 /** Suite-wide pages that are not a process module, listed right under Suite Home. */
-const SUITE_LINKS = [{ id: "roi", href: "/roi", label: "Suite ROI" }] as const;
+const SUITE_LINKS = [
+  { id: "roi", href: "/roi", label: "Suite ROI", highlight: false },
+  { id: "travel-agents", href: "/travel-agents", label: "Travel Agents", highlight: true },
+] as const;
 const LOGO_SRC = "https://vibrium-artifacts.s3.ap-south-1.amazonaws.com/site-artifacts/Vibrium-Logo.png";
 const COLLAPSE_KEY = "vts.sidebar.collapsed";
 const DESKTOP_QUERY = "(min-width: 981px)";
@@ -44,6 +47,9 @@ function NavGlyph({ id }: { id: string }) {
   }
   if (id === "audit") {
     return <Glyph><path d="M9 4h6v3H9z" /><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></Glyph>;
+  }
+  if (id === "travel-agents") {
+    return <Glyph><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z" /><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z" /><path d="M5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6z" /></Glyph>;
   }
   if (id === "roi") {
     return <Glyph><path d="M4 19V5" /><path d="M4 19h16" /><path d="m7 15 4-4 3 3 5-6" /><path d="M16 8h3v3" /></Glyph>;
@@ -220,9 +226,10 @@ export function SuiteShell({ children }: SuiteShellProps) {
             <span className="fade-label">Suite Home</span>
           </SuiteNavLink>
           {SUITE_LINKS.map((link) => (
-            <SuiteNavLink key={link.id} className="nav-link" href={link.href} label={link.label}>
+            <SuiteNavLink key={link.id} className={link.highlight ? "nav-link nav-link-featured" : "nav-link"} href={link.href} label={link.label}>
               <NavGlyph id={link.id} />
               <span className="fade-label">{link.label}</span>
+              {link.highlight ? <span className="nav-badge fade-label">Team</span> : null}
             </SuiteNavLink>
           ))}
           {NAV_GROUPS.map((group) => {
