@@ -13,6 +13,14 @@ export function redirectToDesk(baseUrl: string, outcome: ConnectOutcome): NextRe
   return NextResponse.redirect(url);
 }
 
+/**
+ * One JSON line per security-relevant event. Callers pass only an event name, an outcome and the mailbox
+ * address. Tokens, codes and cookie values are never logged.
+ */
+export function logGmailEvent(event: string, outcome: "ok" | "denied" | "failed", detail: Record<string, string> = {}): void {
+  console.info(JSON.stringify({ scope: "gmail", event, outcome, at: new Date().toISOString(), ...detail }));
+}
+
 export function readSession(request: NextRequest, config: GmailConfig): GmailSession | null {
   return openSession(request.cookies.get(SESSION_COOKIE)?.value, config.sessionSecret);
 }
@@ -23,6 +31,11 @@ export function writeSession(response: NextResponse, session: GmailSession, conf
 
 export function clearSession(response: NextResponse): void {
   response.cookies.set(SESSION_COOKIE, "", cookieOptions(0));
+}
+
+/** For actions with real-world effect (sending mail). The Origin header must be present and match exactly. */
+export function isStrictSameOrigin(request: NextRequest, config: GmailConfig): boolean {
+  return request.headers.get("origin") === new URL(config.appBaseUrl).origin;
 }
 
 /** State-changing calls must come from this app. SameSite=Lax already blocks most cross-site posts. */

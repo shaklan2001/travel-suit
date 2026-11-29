@@ -1,28 +1,48 @@
+import { createHash, randomBytes } from "node:crypto";
 import type { InboxMail } from "../../data/inbox-triage";
 import { MAX_PASTED_EMAIL_CHARACTERS } from "../../data/corporate-desk";
-import { GMAIL_SCOPE, INBOX_PAGE_SIZE, INBOX_QUERY, type GmailConfig } from "./config";
+import { GMAIL_SCOPES, INBOX_PAGE_SIZE, INBOX_QUERY, type GmailConfig } from "./config";
 import type { GmailSession } from "./session";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
-const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
+export const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
 
 /** Refresh a little early so a poll never runs on a token that expires mid-request. */
 const ACCESS_TOKEN_SKEW_MS = 60_000;
 
 export class GmailAuthError extends Error {}
 export class GmailApiError extends Error {}
+/** Google accepted the token but the mailbox refused the action, for example a missing send scope. */
+export class GmailPermissionError extends Error {}
+export class MailInputError extends Error {}
 
-export function consentUrl(config: GmailConfig, state: string): string {
+const VERIFIER_BYTES = 48;
+
+export interface PkcePair {
+  verifier: string;
+  challenge: string;
+}
+
+/** RFC 7636: a random verifier (64 chars) and its S256 challenge. Only the challenge goes to Google. */
+export function createPkcePair(): PkcePair {
+  const verifier = randomBytes(VERIFIER_BYTES).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  return { verifier, challenge };
+}
+
+export function consentUrl(config: GmailConfig, state: string, codeChallenge: string): string {
   const params = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: "code",
-    scope: GMAIL_SCOPE,
+    scope: GMAIL_SCOPES.join(" "),
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256",
     state,
   });
   return `${AUTH_URL}?${params.toString()}`;
@@ -51,10 +71,11 @@ async function postToken(body: URLSearchParams): Promise<TokenResponse> {
   return (await response.json()) as TokenResponse;
 }
 
-export async function exchangeCode(config: GmailConfig, code: string): Promise<GmailSession> {
+export async function exchangeCode(config: GmailConfig, code: string, codeVerifier: string): Promise<GmailSession> {
   const tokens = await postToken(
     new URLSearchParams({
       code,
+      code_verifier: codeVerifier,
       client_id: config.clientId,
       client_secret: config.clientSecret,
       redirect_uri: config.redirectUri,
@@ -64,8 +85,9 @@ export async function exchangeCode(config: GmailConfig, code: string): Promise<G
   if (!tokens.refresh_token) {
     throw new GmailAuthError("Google did not return a refresh token.");
   }
-  if (!tokens.scope?.split(" ").includes(GMAIL_SCOPE)) {
-    throw new GmailAuthError("Gmail read access was not granted.");
+  const granted = tokens.scope?.split(" ") ?? [];
+  if (!GMAIL_SCOPES.every((scope) => granted.includes(scope))) {
+    throw new GmailAuthError("Gmail read and send access were not both granted.");
   }
   const email = await fetchMailboxAddress(tokens.access_token);
   return {
@@ -105,7 +127,7 @@ export async function revokeToken(token: string): Promise<void> {
   }).catch(() => undefined);
 }
 
-async function gmailGet<T>(accessToken: string, path: string): Promise<T> {
+export async function gmailGet<T>(accessToken: string, path: string): Promise<T> {
   const response = await fetch(`${GMAIL_API}${path}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
@@ -124,10 +146,21 @@ async function fetchMailboxAddress(accessToken: string): Promise<string> {
   return profile.emailAddress;
 }
 
-export async function listInboxIds(accessToken: string): Promise<string[]> {
+export interface InboxThreadSummary {
+  id: string;
+  /** Changes whenever the thread gets a new message or label, so an unchanged thread is never fetched again. */
+  historyId: string;
+}
+
+export interface InboxThread extends InboxThreadSummary {
+  /** Every message in the conversation, oldest first, including the replies sent from this mailbox. */
+  messages: InboxMail[];
+}
+
+export async function listInboxThreads(accessToken: string): Promise<InboxThreadSummary[]> {
   const params = new URLSearchParams({ q: INBOX_QUERY, maxResults: String(INBOX_PAGE_SIZE) });
-  const page = await gmailGet<{ messages?: { id: string }[] }>(accessToken, `/messages?${params.toString()}`);
-  return (page.messages ?? []).map((message) => message.id);
+  const page = await gmailGet<{ threads?: InboxThreadSummary[] }>(accessToken, `/threads?${params.toString()}`);
+  return (page.threads ?? []).map((thread) => ({ id: thread.id, historyId: thread.historyId }));
 }
 
 interface GmailPart {
@@ -141,13 +174,22 @@ interface GmailMessage {
   id: string;
   threadId: string;
   internalDate?: string;
+  labelIds?: string[];
   payload?: GmailPart;
 }
 
-export async function fetchInboxMail(accessToken: string, id: string, mailbox: string): Promise<InboxMail> {
-  const message = await gmailGet<GmailMessage>(accessToken, `/messages/${encodeURIComponent(id)}?format=full`);
+/** The whole conversation in one call: every message, with the labels that tell sent mail from received mail. */
+export async function fetchThread(accessToken: string, summary: InboxThreadSummary, mailbox: string): Promise<InboxThread> {
+  const thread = await gmailGet<{ messages?: GmailMessage[] }>(accessToken, `/threads/${encodeURIComponent(summary.id)}?format=full`);
+  const messages = (thread.messages ?? []).map((message) => toInboxMail(message, mailbox));
+  messages.sort((left, right) => left.receivedAt.localeCompare(right.receivedAt));
+  return { id: summary.id, historyId: summary.historyId, messages };
+}
+
+function toInboxMail(message: GmailMessage, mailbox: string): InboxMail {
   const header = (name: string) =>
     message.payload?.headers?.find((item) => item.name.toLowerCase() === name)?.value?.trim() ?? "";
+  const labels = message.labelIds ?? [];
 
   return {
     id: message.id,
@@ -159,6 +201,8 @@ export async function fetchInboxMail(accessToken: string, id: string, mailbox: s
     receivedAt: new Date(Number(message.internalDate ?? Date.now())).toISOString(),
     body: readableBody(message.payload).slice(0, MAX_PASTED_EMAIL_CHARACTERS),
     sourceUrl: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(mailbox)}#inbox/${encodeURIComponent(message.threadId)}`,
+    // A mail sent to the desk's own address carries SENT and INBOX. That is still something to read.
+    outgoing: labels.includes("SENT") && !labels.includes("INBOX"),
   };
 }
 

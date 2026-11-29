@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { CORPORATE_POC_NOTE } from "../../../data/corporate-desk";
-import { OUTCOME_LABELS, senderName, type ApprovalRequest, type MailDecision, type TripFacts } from "../../../data/inbox-triage";
+import { OUTCOME_LABELS, senderName, stripQuotedReply, type ApprovalRequest, type MailDecision, type TripFacts } from "../../../data/inbox-triage";
 import { flightOptionsOf } from "../../../data/live-triage";
 import type { FareRules, FleetRun } from "../../../lib/fleet/types";
 import { Icon } from "./icons";
@@ -19,6 +19,8 @@ interface MailViewProps {
   onOpen: (id: string) => void;
   onToggleStar: (id: string) => void;
   onResolve: (id: string, resolution: string, toastText: string) => void;
+  /** Resolves to an error message, or null when the mail was sent. */
+  onSendReply: (id: string, body: string) => Promise<string | null>;
   onDecideApproval: (id: string, verdict: ManagerVerdict) => void;
 }
 
@@ -32,6 +34,7 @@ export function MailView({
   onOpen,
   onToggleStar,
   onResolve,
+  onSendReply,
   onDecideApproval,
 }: MailViewProps) {
   const { mail, decision } = item;
@@ -72,7 +75,7 @@ export function MailView({
 
         {decision ? (
           <FleetCard item={item} decision={decision} onResolve={onResolve} onDecideApproval={onDecideApproval} />
-        ) : (
+        ) : mail.outgoing ? null : (
           <section className="gm-fleet reading">
             <p className="gm-fleet-title">
               <Icon name="sparkle" /> Vibrium fleet is reading this mail…
@@ -82,7 +85,7 @@ export function MailView({
 
         <div className="gm-thread">
           {thread.map((entry) =>
-            entry.mail.id === mail.id ? (
+            entry.mail.id === mail.id || entry.mail.outgoing ? (
               <OpenMessage key={entry.mail.id} item={entry} onToggleStar={onToggleStar} />
             ) : (
               <CollapsedMessage key={entry.mail.id} item={entry} onOpen={onOpen} />
@@ -99,7 +102,7 @@ export function MailView({
             subject={decision.live?.replySubject ?? null}
             text={decision.draftReply}
             canSend={canSend}
-            onSend={() => onResolve(mail.id, "Drafted reply sent by you", "Message sent")}
+            onSend={(body) => onSendReply(mail.id, body)}
           />
         ) : null}
       </div>
@@ -294,6 +297,8 @@ function LiveDetails({ run }: { run: FleetRun }) {
   const bookingErrors = Array.isArray(booking?.validationErrors) ? (booking.validationErrors as string[]) : [];
   const payload = booking?.payload as Record<string, unknown> | undefined;
   const best = bestTerms(options.flatMap((option) => (option.fareRules ? [option.fareRules] : [])));
+  const inventoryCheck = readInventoryCheck(run.options?.inventoryCheck);
+  const inventoryMismatches = inventoryCheck?.findings.filter((finding) => finding.status !== "match").map((finding) => finding.detail) ?? [];
 
   return (
     <div className="gm-live">
@@ -302,6 +307,14 @@ function LiveDetails({ run }: { run: FleetRun }) {
           <strong>Policy:</strong> {words(policy.policyStatus) || "checked"}
           {policy.needsApprover ? " · approver needed" : ""}
           {warnings.length > 0 ? ` · ${warnings.join("; ")}` : ""}
+        </p>
+      ) : null}
+
+      {inventoryCheck ? (
+        <p className="gm-live-line">
+          <strong>Inventory check:</strong> {inventoryCheck.matched} of {inventoryCheck.offered} match the {inventoryCheck.route} list for{" "}
+          {inventoryCheck.date}
+          {inventoryMismatches.length > 0 ? `. ${inventoryMismatches.join(". ")}` : ". Every quoted flight is in the list."}
         </p>
       ) : null}
 
@@ -462,6 +475,41 @@ function TripChips({ trip }: { trip: TripFacts }) {
   );
 }
 
+/** Shows what this message adds. The history it quotes is already above it in the thread. */
+function latestText(body: string): string {
+  return stripQuotedReply(body) || body;
+}
+
+interface InventoryCheckView {
+  route: string;
+  date: string;
+  offered: number;
+  matched: number;
+  findings: { status: string; detail: string }[];
+}
+
+/** The server's inventory score. Null when this list does not cover the trip, so nothing is claimed. */
+function readInventoryCheck(value: unknown): InventoryCheckView | null {
+  if (typeof value !== "object" || value === null || (value as { applies?: unknown }).applies !== true) {
+    return null;
+  }
+  const check = value as { route?: unknown; date?: unknown; offered?: unknown; matched?: unknown; findings?: unknown };
+  const findings = Array.isArray(check.findings) ? check.findings : [];
+  return {
+    route: typeof check.route === "string" && check.route ? check.route : "flight",
+    date: typeof check.date === "string" ? check.date : "",
+    offered: typeof check.offered === "number" ? check.offered : 0,
+    matched: typeof check.matched === "number" ? check.matched : 0,
+    findings: findings.flatMap((finding) => {
+      if (typeof finding !== "object" || finding === null) {
+        return [];
+      }
+      const row = finding as { status?: unknown; detail?: unknown };
+      return typeof row.status === "string" && typeof row.detail === "string" ? [{ status: row.status, detail: row.detail }] : [];
+    }),
+  };
+}
+
 function OpenMessage({ item, onToggleStar }: { item: InboxItem; onToggleStar: (id: string) => void }) {
   const { mail, starred } = item;
   const avatar = avatarFor(mail.from);
@@ -482,15 +530,17 @@ function OpenMessage({ item, onToggleStar }: { item: InboxItem; onToggleStar: (i
           </div>
           <div className="gm-message-meta">
             <time dateTime={mail.receivedAt}>{fullTime(mail.receivedAt)}</time>
-            <button
-              type="button"
-              className={`gm-star${starred ? " on" : ""}`}
-              aria-label={starred ? "Unstar" : "Star"}
-              aria-pressed={starred}
-              onClick={() => onToggleStar(mail.id)}
-            >
-              <Icon name={starred ? "star" : "starOutline"} />
-            </button>
+            {mail.outgoing ? null : (
+              <button
+                type="button"
+                className={`gm-star${starred ? " on" : ""}`}
+                aria-label={starred ? "Unstar" : "Star"}
+                aria-pressed={starred}
+                onClick={() => onToggleStar(mail.id)}
+              >
+                <Icon name={starred ? "star" : "starOutline"} />
+              </button>
+            )}
             {mail.sourceUrl ? (
               <a className="gm-text-button" href={mail.sourceUrl} target="_blank" rel="noopener noreferrer">
                 Open in Gmail
@@ -498,7 +548,7 @@ function OpenMessage({ item, onToggleStar }: { item: InboxItem; onToggleStar: (i
             ) : null}
           </div>
         </div>
-        <div className="gm-message-text">{mail.body}</div>
+        <div className="gm-message-text">{latestText(mail.body)}</div>
       </div>
     </article>
   );
@@ -532,7 +582,8 @@ function SentCard({ to, sent }: { to: string; sent: SentReply }) {
         <span className="gm-draft-tag sent">Sent</span>
         <span className="gm-draft-to">{senderName(to)}</span>
         <span className="gm-draft-by">
-          <Icon name="sparkle" /> Sent automatically by Anika · <time dateTime={sent.sentAt}>{fullTime(sent.sentAt)}</time>
+          {sent.by === "anika" ? <Icon name="sparkle" /> : null}
+          {sent.by === "anika" ? "Sent automatically by Anika" : "Sent from Gmail by you"} · <time dateTime={sent.sentAt}>{fullTime(sent.sentAt)}</time>
         </span>
       </div>
       {sent.subject ? <p className="gm-draft-subject">{sent.subject}</p> : null}
@@ -552,10 +603,20 @@ function DraftReply({
   subject: string | null;
   text: string;
   canSend: boolean;
-  onSend: () => void;
+  onSend: (body: string) => Promise<string | null>;
 }) {
   const [body, setBody] = useState(text);
   const [copied, setCopied] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const handleSend = async () => {
+    setIsSending(true);
+    setSendError(null);
+    const failure = await onSend(body);
+    setIsSending(false);
+    setSendError(failure);
+  };
 
 
   const handleCopy = async () => {
@@ -588,9 +649,14 @@ function DraftReply({
       />
       <div className="gm-draft-foot">
         {canSend ? (
-          <button type="button" className="gm-send" onClick={onSend} disabled={body.trim().length === 0}>
-            Send
+          <button type="button" className="gm-send" onClick={() => void handleSend()} disabled={body.trim().length === 0 || isSending}>
+            {isSending ? "Sending…" : "Send"}
           </button>
+        ) : null}
+        {sendError ? (
+          <span className="gm-compose-note" role="alert">
+            {sendError}
+          </span>
         ) : null}
         <button type="button" className="gm-text-button" onClick={handleCopy}>
           {copied ? "Copied" : "Copy"}

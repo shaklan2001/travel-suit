@@ -1290,6 +1290,7 @@ tbody tr:last-child td { border-bottom: 0; }
   font-size: 0.875rem;
 }
 .gm-row-sender { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-thread-count { margin-left: 0.4rem; color: var(--gm-muted); font-size: 0.75rem; font-weight: 400; }
 .gm-row-main { display: flex; align-items: center; gap: 0.35rem; min-width: 0; white-space: nowrap; overflow: hidden; }
 .gm-row-subject { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
 .gm-row-snippet { color: var(--gm-muted); overflow: hidden; text-overflow: ellipsis; font-weight: 400; }

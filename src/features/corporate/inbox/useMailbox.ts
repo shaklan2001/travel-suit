@@ -6,7 +6,7 @@ import { MAX_PASTED_EMAIL_CHARACTERS } from "../../../data/corporate-desk";
 import {
   caseCodeFor,
   senderName,
-  composeThreadText,
+  composeConversation,
   looksLikeTravelMail,
   stripQuotedReply,
   triageMail,
@@ -14,15 +14,72 @@ import {
   type MailDecision,
   type MailOutcome,
 } from "../../../data/inbox-triage";
-import { decisionFromFleet, fleetFailureDecision } from "../../../data/live-triage";
+import { decisionFromFleet, fleetFailureDecision, settledDecision } from "../../../data/live-triage";
 import type { FleetRun } from "../../../lib/fleet/types";
+import { clearMailbox, loadMailbox, saveMailbox } from "./mailbox-storage";
+import { planThread, type GmailThread, type SettledReason } from "./thread-plan";
 
-/**
- * Off for the demo: "Connect Gmail" opens the demo mailbox and never calls Google.
- * The OAuth routes under src/app/api/gmail stay in place for the real integration.
- * Flip this to true once they are configured.
- */
-const LIVE_GMAIL = false;
+/** What the OAuth callback appends to the queue URL. Mirrors ConnectOutcome in lib/gmail/routes. */
+const GMAIL_OUTCOME_PARAM = "gmail";
+const GMAIL_OUTCOME_NOTICES: Record<string, string> = {
+  denied: "Google sign-in was cancelled. No mailbox was connected.",
+  not_configured: "Gmail is not configured on this server yet, so the demo mailbox is used.",
+  state_mismatch: "The sign-in could not be verified. Please try connecting again.",
+  error: "Google sign-in did not complete. Please try connecting again.",
+};
+
+interface GmailStatus {
+  configured: boolean;
+  connected: boolean;
+  email: string | null;
+}
+
+async function fetchGmailStatus(): Promise<GmailStatus | null> {
+  try {
+    const response = await fetch("/api/gmail/status", { cache: "no-store" });
+    return response.ok ? ((await response.json()) as GmailStatus) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What the send route accepts. A reply names the Gmail message it answers; the server finds the recipient. */
+export type OutgoingMail =
+  | { kind: "new"; to: string; subject: string; body: string }
+  | { kind: "reply"; replyToMessageId: string; body: string };
+
+export type SendResult =
+  | { ok: true; sent: SentReply; message: { id: string; threadId: string; to: string } }
+  | { ok: false; message: string };
+
+const SEND_ERROR_MESSAGES: Record<number, string> = {
+  401: "Your Google session ended. Connect Gmail again to send.",
+  429: "You are sending too fast. Wait a minute and try again.",
+  502: "Gmail did not accept the mail. Nothing was sent. Try again.",
+};
+
+/** Sends through the server. Nothing is reported as sent unless Gmail accepted it. */
+async function postOutgoingMail(mail: OutgoingMail): Promise<SendResult> {
+  try {
+    const response = await fetch("/api/gmail/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(mail),
+    });
+    if (response.ok) {
+      const { sent } = (await response.json()) as { sent: { id: string; threadId: string; to: string; subject: string; sentAt: string } };
+      return {
+        ok: true,
+        sent: { by: "you", subject: sent.subject, body: mail.body, sentAt: sent.sentAt },
+        message: { id: sent.id, threadId: sent.threadId, to: sent.to },
+      };
+    }
+    const detail = (await response.json().catch(() => null)) as { message?: string } | null;
+    return { ok: false, message: detail?.message ?? SEND_ERROR_MESSAGES[response.status] ?? "The mail could not be sent." };
+  } catch {
+    return { ok: false, message: "Could not reach the desk server. Nothing was sent." };
+  }
+}
 
 export const DEMO_MAILBOX_ADDRESS = "corporatetravel@company.com";
 
@@ -54,6 +111,8 @@ export interface InboxItem {
 export type ManagerVerdict = "approved" | "rejected";
 
 export interface SentReply {
+  /** Anika sent it by herself in the demo; a person sent it from the desk. */
+  by: "anika" | "you";
   subject: string | null;
   body: string;
   sentAt: string;
@@ -69,7 +128,16 @@ export const POLL_INTERVAL_MS = 30_000;
 /** Short visible "reading" beat so a person can see a new mail being picked up. */
 const READING_BEAT_MS = 900;
 const TOAST_MS = 4_000;
-const MAX_KNOWN_IDS_SENT = 500;
+const MAX_KNOWN_THREADS_SENT = 500;
+/** Wait for edits to settle before writing the cache, so a burst of updates is one write. */
+const SAVE_DELAY_MS = 400;
+const SETTLED: Record<SettledReason, { summary: string; resolution: string }> = {
+  answered: { summary: "You already replied to this mail in Gmail. The fleet did not read it again.", resolution: "Replied in Gmail" },
+  superseded: {
+    summary: "A newer mail in this thread was read instead. Nothing more to do on this one.",
+    resolution: "Superseded by a newer mail in the thread",
+  },
+};
 /**
  * Tells the classifier what this mailbox is for. The inbox also receives personal and unrelated mail, which the
  * desk must ignore. The suppressReason prefix is how the desk tells "not travel" apart from an internal FYI.
@@ -90,8 +158,18 @@ export function useMailbox() {
   const [items, setItems] = useState<InboxItem[]>([]);
   const [checking, setChecking] = useState(false);
   const [toast, setToast] = useState<MailboxToast | null>(null);
+  /** Why the last Google sign-in did not connect. Shown on the connect screen. */
+  const [connectNotice, setConnectNotice] = useState<string | null>(null);
 
+  /** The ?gmail= result Google's callback sent back. Undefined until read once on mount. */
+  const returnedOutcome = useRef<string | null | undefined>(undefined);
+  /** Mirrors `source` for callbacks that must not re-create when it changes. */
+  const sourceRef = useRef<MailboxSource>("none");
   const knownIds = useRef<string[]>([]);
+  /** The inbox as it stands, so a new mail is read together with the earlier messages of its thread. */
+  const itemsRef = useRef<InboxItem[]>([]);
+  /** Thread id to the Gmail history id the desk has read. The server skips threads that have not changed. */
+  const threadHistory = useRef<Record<string, string>>({});
   const timers = useRef<number[]>([]);
   /** Bumped on every reset so a slow fleet answer cannot land on a different inbox. */
   const generation = useRef(0);
@@ -122,6 +200,7 @@ export function useMailbox() {
     clearTimers();
     generation.current += 1;
     knownIds.current = [];
+    threadHistory.current = {};
     setItems([]);
     setToast(null);
   }, [clearTimers]);
@@ -155,7 +234,11 @@ export function useMailbox() {
       const caseCode = caseCodeFor(mail.threadKey);
       // Mails say "12 Oct" with no year, so the workers need the day it arrived to pick the right one.
       const received = new Date(mail.receivedAt).toDateString();
-      const emailText = `${DESK_BRIEF}\nReceived: ${received}\n${composeThreadText(mail, latestBody)}`.slice(0, MAX_PASTED_EMAIL_CHARACTERS);
+      const earlier = itemsRef.current
+        .filter((item) => item.mail.threadKey === mail.threadKey && item.mail.id !== mail.id)
+        .map((item) => item.mail);
+      const conversation = composeConversation(mail, latestBody, earlier, MAX_PASTED_EMAIL_CHARACTERS);
+      const emailText = `${DESK_BRIEF}\nReceived: ${received}\n${conversation}`.slice(0, MAX_PASTED_EMAIL_CHARACTERS);
       try {
         const response = await fetch("/api/desk/analyze", {
           method: "POST",
@@ -200,7 +283,8 @@ export function useMailbox() {
             if (generation.current !== forGeneration) {
               return;
             }
-            const sent = autoSend(decision);
+            // A real inbox is never answered by itself: a reload re-reads recent mail and would send it twice.
+            const sent = sourceRef.current === "demo" ? autoSend(decision) : null;
             updateItem(mail.id, (item) =>
               item.decision === null
                 ? { ...item, decision, sent, resolution: sent && decision.outcome === "draft_ready" ? AUTO_SENT_RESOLUTION : item.resolution }
@@ -216,13 +300,46 @@ export function useMailbox() {
     [decide, later, showToast, updateItem, withFleetSlot],
   );
 
+  /**
+   * One Gmail conversation. Replies you sent join the thread as outgoing mail. A mail you already answered is settled
+   * without the fleet. Of the unanswered mails only the newest is read, because it quotes the ones before it.
+   */
+  const receiveThread = useCallback(
+    (thread: GmailThread) => {
+      threadHistory.current = { ...threadHistory.current, [thread.id]: thread.historyId };
+      const plan = planThread(thread, new Set(knownIds.current));
+
+      const arrivals: InboxItem[] = [
+        ...plan.outgoing.map((mail) => newItem(mail, null, null)),
+        ...plan.settled.map(({ mail, reason }) => newItem(mail, settledDecision(SETTLED[reason].summary), SETTLED[reason].resolution)),
+      ];
+      knownIds.current = [...knownIds.current, ...arrivals.map((item) => item.mail.id)];
+
+      // Mails the desk already read stay put, but they close once you answer them or a newer mail replaces them.
+      setItems((current) =>
+        sortNewestFirst([
+          ...arrivals,
+          ...current.map((item) => {
+            if (item.mail.threadKey !== thread.id || !item.decision || item.resolution) {
+              return item;
+            }
+            const reason = plan.closeExisting(item.mail);
+            return reason ? { ...item, resolution: SETTLED[reason].resolution } : item;
+          }),
+        ]),
+      );
+      receive(plan.toRead);
+    },
+    [receive],
+  );
+
   const pollGmail = useCallback(async () => {
     setChecking(true);
     try {
       const response = await fetch("/api/gmail/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ knownIds: knownIds.current.slice(-MAX_KNOWN_IDS_SENT) }),
+        body: JSON.stringify({ knownThreads: Object.fromEntries(Object.entries(threadHistory.current).slice(-MAX_KNOWN_THREADS_SENT)) }),
       });
       if (response.status === 401) {
         setSource("none");
@@ -233,35 +350,58 @@ export function useMailbox() {
         showToast("Gmail did not answer. Trying again on the next check.");
         return;
       }
-      const payload = (await response.json()) as { mailbox: string; mails: InboxMail[] };
+      const payload = (await response.json()) as { mailbox: string; threads: GmailThread[] };
       setMailboxAddress(payload.mailbox);
-      receive(payload.mails);
+      payload.threads.forEach(receiveThread);
     } catch {
       showToast("Could not reach the desk server. The next check will retry.");
     } finally {
       setChecking(false);
     }
-  }, [receive, resetInbox, showToast]);
+  }, [receiveThread, resetInbox, showToast]);
 
   useEffect(() => {
-    if (!LIVE_GMAIL) {
-      return;
-    }
     let cancelled = false;
-    fetch("/api/gmail/status")
-      .then((response) => (response.ok ? (response.json() as Promise<{ connected: boolean; email: string | null }>) : null))
-      .then((status) => {
-        if (!cancelled && status?.connected) {
-          setMailboxAddress(status.email);
-          setSource("gmail");
-          setProvider("gmail");
+    // Read once: Strict Mode runs this effect twice in development and the first run removes the param.
+    if (returnedOutcome.current === undefined) {
+      const url = new URL(window.location.href);
+      returnedOutcome.current = url.searchParams.get(GMAIL_OUTCOME_PARAM);
+      if (returnedOutcome.current) {
+        // The outcome only drives a message. Drop it so a refresh does not repeat it.
+        url.searchParams.delete(GMAIL_OUTCOME_PARAM);
+        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      }
+    }
+    const outcome = returnedOutcome.current;
+
+    void fetchGmailStatus().then((status) => {
+      if (cancelled || !status) {
+        return;
+      }
+      if (status.connected) {
+        // Restore what the desk already decided, so a reload does not read the same mail twice.
+        const stored = status.email ? loadMailbox(status.email) : null;
+        if (stored) {
+          knownIds.current = stored.items.map((item) => item.mail.id);
+          threadHistory.current = stored.threads;
+          setItems(sortNewestFirst(stored.items));
         }
-      })
-      .catch(() => undefined);
+        setMailboxAddress(status.email);
+        setSource("gmail");
+        setProvider("gmail");
+        if (outcome === "connected") {
+          showToast(`Connected ${status.email ?? "your Gmail"}. New mail will appear here as it arrives.`);
+        }
+        return;
+      }
+      if (outcome && GMAIL_OUTCOME_NOTICES[outcome]) {
+        setConnectNotice(GMAIL_OUTCOME_NOTICES[outcome]);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     if (source !== "gmail") {
@@ -271,6 +411,22 @@ export function useMailbox() {
     const interval = window.setInterval(() => void pollGmail(), POLL_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [source, pollGmail]);
+
+  useEffect(() => {
+    sourceRef.current = source;
+  }, [source]);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  useEffect(() => {
+    if (source !== "gmail" || !mailboxAddress) {
+      return;
+    }
+    const timer = window.setTimeout(() => saveMailbox(mailboxAddress, items, threadHistory.current), SAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [items, source, mailboxAddress]);
 
   useEffect(() => clearTimers, [clearTimers]);
 
@@ -283,12 +439,17 @@ export function useMailbox() {
     });
   }, [later, receive, resetInbox]);
 
+  /** Gmail goes to Google when the server has OAuth credentials. Otherwise, and for other providers, the demo mailbox opens. */
   const connect = useCallback(
-    (next: MailProvider = "gmail") => {
+    async (next: MailProvider = "gmail") => {
       setProvider(next);
-      if (next === "gmail" && LIVE_GMAIL) {
-        window.location.assign("/api/gmail/connect");
-        return;
+      setConnectNotice(null);
+      if (next === "gmail") {
+        const status = await fetchGmailStatus();
+        if (status?.configured) {
+          window.location.assign("/api/gmail/connect");
+          return;
+        }
       }
       startDemo();
     },
@@ -298,11 +459,14 @@ export function useMailbox() {
   const disconnect = useCallback(async () => {
     if (source === "gmail") {
       await fetch("/api/gmail/disconnect", { method: "POST" }).catch(() => undefined);
+      if (mailboxAddress) {
+        clearMailbox(mailboxAddress);
+      }
     }
     resetInbox();
     setMailboxAddress(null);
     setSource("none");
-  }, [resetInbox, source]);
+  }, [mailboxAddress, resetInbox, source]);
 
   const deliverTestMail = useCallback(
     (raw: string) => {
@@ -310,6 +474,71 @@ export function useMailbox() {
       showToast("Test mail delivered to the inbox.");
     },
     [receive, showToast],
+  );
+
+  /** The session ended while sending: go back to the connect screen like a failed poll does. */
+  const handleSignedOut = useCallback(() => {
+    setSource("none");
+    resetInbox();
+  }, [resetInbox]);
+
+  /**
+   * Sends the (possibly edited) drafted reply. On Gmail the mail really goes out and the case closes only if Gmail accepted it.
+   * The demo inbox has no outbound mail, so there it only records the send.
+   */
+  const sendReply = useCallback(
+    async (id: string, body: string): Promise<string | null> => {
+      if (sourceRef.current !== "gmail") {
+        updateItem(id, (item) => ({ ...item, resolution: "Drafted reply sent by you" }));
+        showToast("Message sent");
+        return null;
+      }
+      const result = await postOutgoingMail({ kind: "reply", replyToMessageId: id, body });
+      if (!result.ok) {
+        if (result.message === SEND_ERROR_MESSAGES[401]) {
+          handleSignedOut();
+        }
+        return result.message;
+      }
+      // The reply joins the conversation it answers, the way Gmail shows it. The next check finds it again and skips it.
+      const outgoing: InboxMail = {
+        id: result.message.id,
+        threadKey: result.message.threadId,
+        from: mailboxAddress ?? "",
+        to: result.message.to,
+        cc: "",
+        subject: result.sent.subject ?? "",
+        receivedAt: result.sent.sentAt,
+        body: result.sent.body,
+        outgoing: true,
+      };
+      knownIds.current = [...knownIds.current, outgoing.id];
+      setItems((current) =>
+        sortNewestFirst([
+          newItem(outgoing, null, null),
+          ...current.map((item) => (item.mail.id === id ? { ...item, resolution: "Reply sent by you from Gmail" } : item)),
+        ]),
+      );
+      showToast("Reply sent from Gmail");
+      return null;
+    },
+    [handleSignedOut, mailboxAddress, showToast, updateItem],
+  );
+
+  /** A new mail from the connected Gmail account. Returns an error message, or null when Gmail accepted it. */
+  const sendNew = useCallback(
+    async (to: string, subject: string, body: string): Promise<string | null> => {
+      const result = await postOutgoingMail({ kind: "new", to, subject, body });
+      if (!result.ok) {
+        if (result.message === SEND_ERROR_MESSAGES[401]) {
+          handleSignedOut();
+        }
+        return result.message;
+      }
+      showToast(`Mail sent to ${to}`);
+      return null;
+    },
+    [handleSignedOut, showToast],
   );
 
   const markRead = useCallback((id: string) => updateItem(id, (item) => ({ ...item, read: true })), [updateItem]);
@@ -351,16 +580,24 @@ export function useMailbox() {
     items,
     checking,
     toast,
+    connectNotice,
     dismissToast: () => setToast(null),
     checkNow: pollGmail,
     connect,
     disconnect,
     deliverTestMail,
+    sendReply,
+    sendNew,
     markRead,
     toggleStar,
     resolve,
     decideApproval,
   };
+}
+
+/** An item that needs no fleet read: your own sent mail (no decision) or a mail already settled in Gmail. */
+function newItem(mail: InboxMail, decision: MailDecision | null, resolution: string | null): InboxItem {
+  return { mail, decision, read: true, starred: false, approval: null, sent: null, resolution };
 }
 
 const AUTO_SENT_RESOLUTION = "Reply sent automatically by Anika";
@@ -375,7 +612,7 @@ function autoSend(decision: MailDecision): SentReply | null {
   if ((decision.outcome !== "draft_ready" && decision.outcome !== "awaiting_approval") || !decision.live || !decision.draftReply) {
     return null;
   }
-  return { subject: decision.live.replySubject, body: decision.draftReply, sentAt: new Date().toISOString() };
+  return { by: "anika", subject: decision.live.replySubject, body: decision.draftReply, sentAt: new Date().toISOString() };
 }
 
 export function outcomeOf(item: InboxItem): MailOutcome | null {

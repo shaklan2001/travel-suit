@@ -1,4 +1,5 @@
 import { AGENT_SLOTS, getAgentId, type AgentSlot } from "../vibrium/config";
+import { checkOptionsAgainstInventory, inventoryForRequest } from "../../data/flight-inventory";
 import { withFareRules } from "./fare-rules";
 import { mockTravelOneRevalidate, mockTravelOneSearch } from "./travelone-mock";
 import type { FleetPath, FleetRun, FleetStep, JsonObject } from "./types";
@@ -177,15 +178,18 @@ export async function runDeskFleet(emailText: string, priorCaseJson = ""): Promi
   }
 
   const travelOne: NonNullable<FleetRun["travelOne"]> = { search: mockTravelOneSearch(extraction) };
+  const listed = inventoryForRequest(extraction);
 
   // Every option carries its cancellation, date-change and baggage terms into the quote, revalidation and payload.
-  const options = withFareRules(
+  // The day's rows go with the search so the worker can pick from the list instead of inventing a flight.
+  const quoted = withFareRules(
     await run.exec("flight_options", {
       extracted_request_json: json(extraction),
       policy_json: json(policy),
-      search_api_json: json(travelOne.search),
+      search_api_json: json({ ...travelOne.search, inventory: listed }),
     }),
   );
+  const options: JsonObject = { ...quoted, inventoryCheck: checkOptionsAgainstInventory(extraction, quoted) };
 
   let revalidation: JsonObject | undefined;
   let booking: JsonObject | undefined;
