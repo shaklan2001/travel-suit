@@ -5,7 +5,7 @@ import { readSession } from "../../../../lib/gmail/routes";
 export const dynamic = "force-dynamic";
 
 export function GET(request: NextRequest) {
-  const config = getGmailConfig();
+  const config = getGmailConfig(request);
   if (!config) {
     return NextResponse.json({ configured: false, connected: false, email: null });
   }

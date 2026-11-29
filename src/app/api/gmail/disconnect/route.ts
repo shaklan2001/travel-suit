@@ -6,7 +6,7 @@ import { clearSession, isSameOrigin, readSession } from "../../../../lib/gmail/r
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  const config = getGmailConfig();
+  const config = getGmailConfig(request);
   if (!config) {
     return NextResponse.json({ ok: true });
   }
