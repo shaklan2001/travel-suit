@@ -8,7 +8,7 @@ export function CorporateQueue() {
   const mailbox = useMailbox();
 
   if (mailbox.source === "none") {
-    return <ConnectPanel onConnect={mailbox.connect} />;
+    return <ConnectPanel onConnect={mailbox.connect} notice={mailbox.connectNotice} />;
   }
   return <GmailClient mailbox={mailbox} />;
 }

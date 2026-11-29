@@ -20,6 +20,17 @@ export function fullTime(iso: string): string {
   });
 }
 
+/** The subject without the Re: and Fwd: prefixes a reply piles on, so a thread shows its original subject. */
+export function baseSubject(subject: string): string {
+  let current = subject.trim();
+  let previous = "";
+  while (current !== previous) {
+    previous = current;
+    current = current.replace(/^(re|fwd|fw)\s*:\s*/i, "").trim();
+  }
+  return current || subject;
+}
+
 export function snippet(body: string, length = 140): string {
   const flat = body.replace(/\s+/g, " ").trim();
   return flat.length > length ? `${flat.slice(0, length)}…` : flat;

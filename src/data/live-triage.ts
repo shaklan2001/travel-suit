@@ -45,13 +45,24 @@ export function flightOptionsOf(run: FleetRun): FlightOption[] {
 const SIGN_OFF_LINE = /^\s*(?:warm regards|best regards|kind regards|regards|many thanks|thanks|thank you|sincerely|cheers)[\s,.!]*$/i;
 
 /**
- * A quotation always tells the traveller what each fare costs to cancel or move, and what bag it carries.
- * When the drafted mail left that out, the terms go in above the sign-off.
+ * A quotation always tells the traveller what each fare costs to cancel or move, what bag it carries, and how the
+ * request sits against the client's travel policy. Anything the drafted mail already says is left alone. What it
+ * left out goes in above the sign-off, from the same fare table and policy result the desk screen shows.
  */
-function withFareTerms(body: string, run: FleetRun): string {
+function withQuotationTerms(body: string, run: FleetRun): string {
+  const blocks = [policyBlock(body, run), fareTermsBlock(body, run)].filter((block): block is string => block !== null);
+  if (blocks.length === 0) return body;
+  return insertAboveSignOff(body.replace(/\bin the attached (?:fare )?(?:summary|sheet|document|file)\b/gi, "below"), blocks.join("\n\n"));
+}
+
+/** The mail counts as covering the terms only when it speaks to cancellation, rescheduling and baggage together. */
+function coversFareTerms(body: string): boolean {
+  return /cancel/i.test(body) && /reschedul|date change|change fee/i.test(body) && /\d+\s*kg\b/i.test(body);
+}
+
+function fareTermsBlock(body: string, run: FleetRun): string | null {
   const options = flightOptionsOf(run);
-  // Only a mail that already states real allowances ("15 kg") counts. "Baggage details attached" does not.
-  if (options.length === 0 || /\d+\s*kg\b/i.test(body)) return body;
+  if (options.length === 0 || coversFareTerms(body)) return null;
   const terms = options
     .map((option, index) => {
       const rules = option.fareRules ?? fareRulesFor(option as FlightOption & JsonObject);
@@ -63,8 +74,33 @@ function withFareTerms(body: string, run: FleetRun): string {
       ].join("\n");
     })
     .join("\n\n");
-  const block = `Fare rules (per passenger, per sector):\n\n${terms}`;
-  const lines = body.replace(/\bin the attached (?:fare )?(?:summary|sheet|document|file)\b/gi, "below").split("\n");
+  return `Fare rules (per passenger, per sector):\n\n${terms}`;
+}
+
+/** Traveller-facing policy result. Silent when the policy worker did not run or the mail already speaks to policy. */
+function policyBlock(body: string, run: FleetRun): string | null {
+  const policy = run.policy;
+  if (!policy || /polic/i.test(body)) return null;
+  const status = lower(policy.policyStatus);
+  const warnings = list(policy.warnings);
+  const lines: string[] = [];
+
+  if (status === "pass") {
+    lines.push("These options are within your company's travel policy.");
+  } else if (status) {
+    lines.push("Your company's travel policy flagged this request for review (see the notes below).");
+  }
+  if (policy.needsApprover === true) {
+    lines.push("Your reporting manager's approval is needed before we ticket.");
+  }
+  for (const warning of warnings) {
+    lines.push(`Note: ${warning}`);
+  }
+  return lines.length > 0 ? `Travel policy:\n${lines.map((line) => `  ${line}`).join("\n")}` : null;
+}
+
+function insertAboveSignOff(body: string, block: string): string {
+  const lines = body.split("\n");
   let signOff = -1;
   for (let index = lines.length - 1; index >= 0; index -= 1) {
     if (SIGN_OFF_LINE.test(lines[index])) {
@@ -106,7 +142,7 @@ export function decisionFromFleet(caseCode: string, run: FleetRun): MailDecision
     (lower(classification?.primaryIntent) === "human_intervention" ||
       (Number.isFinite(confidence) && confidence < MIN_CLASSIFIER_CONFIDENCE));
   const rawReplyBody = text(reply?.body);
-  const replyBody = path === "new_request" || path === "modification" ? withFareTerms(rawReplyBody, run) : rawReplyBody;
+  const replyBody = path === "new_request" || path === "modification" ? withQuotationTerms(rawReplyBody, run) : rawReplyBody;
   const replySubject = text(reply?.subject) || null;
 
   const orchestratorFlagged = orchestration?.needsHumanIntervention === true || orchestration?.escalationRequired === true;
@@ -241,6 +277,27 @@ export function fleetFailureDecision(caseCode: string, reason: string): MailDeci
     summary: reason,
     automated: ["Mail received"],
     humanAction: "Read the mail yourself. Nothing was drafted, searched or booked.",
+    nextAutomatic: null,
+    draftReply: null,
+    trip: null,
+    preview: null,
+    live: null,
+    retryable: true,
+  };
+}
+
+/**
+ * A mail the fleet does not read: you already replied in its thread, or a newer mail in the thread was read instead.
+ * No worker runs, so no tokens are spent.
+ */
+export function settledDecision(summary: string): MailDecision {
+  return {
+    outcome: "handled",
+    caseCode: null,
+    intentLabel: "Already handled",
+    summary,
+    automated: ["Thread checked in Gmail", "Fleet skipped, no tokens used"],
+    humanAction: null,
     nextAutomatic: null,
     draftReply: null,
     trip: null,

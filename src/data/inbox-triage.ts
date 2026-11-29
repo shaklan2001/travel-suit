@@ -26,6 +26,8 @@ export interface InboxMail {
   sourceUrl?: string;
   /** Scripted bullets for a demo thread. Real mail uses the generic path bullets. */
   scriptedBullets?: string[];
+  /** True for mail sent from the connected mailbox, such as a reply. Outgoing mail is shown in its thread and never read by the fleet. */
+  outgoing?: boolean;
 }
 
 export type MailOutcome = "needs_you" | "awaiting_approval" | "draft_ready" | "waiting" | "handled" | "not_travel";
@@ -85,6 +87,8 @@ export interface MailDecision {
   live?: LiveFleet | null;
   /** Set when the manager has to approve before the payload is released. */
   approval?: ApprovalRequest | null;
+  /** The fleet failed on this mail. The result is not saved, so a reload reads the mail again. */
+  retryable?: boolean;
 }
 
 /**
@@ -299,11 +303,23 @@ export function extractTripFromFleet(extraction: Record<string, unknown>): TripF
   return Object.values(trip).some((value) => value !== null) ? trip : null;
 }
 
-/** Classify on the newest message only. Quoted history must not flip the intent. */
+/**
+ * The new text only. Quoted history must not be read as a new request.
+ * Gmail wraps the address, so "On … wrote:" often spans two lines.
+ */
 export function stripQuotedReply(body: string): string {
+  const lines = body.split(/\r?\n/);
   const kept: string[] = [];
-  for (const line of body.split(/\r?\n/)) {
-    if (/^On .+wrote:\s*$/.test(line.trim()) || /^-{2,}\s*Original Message/i.test(line.trim())) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const trimmed = line.trim();
+    const next = lines[index + 1]?.trim() ?? "";
+    if (
+      /^On .+wrote:\s*$/.test(trimmed) ||
+      (/^On .+\S/.test(trimmed) && /wrote:\s*$/.test(next)) ||
+      /^-{2,}\s*Original Message/i.test(trimmed) ||
+      /^_{10,}$/.test(trimmed)
+    ) {
       break;
     }
     if (line.trimStart().startsWith(">")) {
@@ -321,6 +337,36 @@ export function composeThreadText(mail: InboxMail, latestBody: string): string {
   }
   headers.push(`Subject: ${mail.subject}`);
   return `${headers.join("\n")}\n\n${latestBody}`;
+}
+
+const THREAD_NOTE =
+  "This is a reply in an existing thread. Details already stated in the earlier messages are known. " +
+  "Changing the time, date or airline revises the quotation already sent. It is not a new booking and not a change to a ticketed booking. " +
+  "Do not ask again for the route, the date, the traveller's name or a booking reference when the thread already has them. " +
+  "Search again with the changed preference and send the revised options.";
+
+/**
+ * The newest message, plus the earlier messages of the same thread, oldest first.
+ * The newest message is kept whole. Older messages are dropped from the front if the text would exceed the limit.
+ */
+export function composeConversation(mail: InboxMail, latestBody: string, earlier: InboxMail[], limit: number): string {
+  const newest = `--- Newest message ---\n${composeThreadText(mail, latestBody)}`;
+  if (earlier.length === 0) {
+    return newest.slice(0, limit);
+  }
+  const blocks = [...earlier]
+    .sort((left, right) => left.receivedAt.localeCompare(right.receivedAt))
+    .map((prior) => {
+      const who = prior.outgoing ? "Desk (already sent)" : "Traveller";
+      return `--- Earlier message from ${who}, ${prior.receivedAt} ---\nSubject: ${prior.subject}\n${stripQuotedReply(prior.body)}`;
+    });
+  let history = blocks.join("\n\n");
+  const head = `${THREAD_NOTE}\n\n`;
+  while (blocks.length > 1 && head.length + history.length + newest.length + 2 > limit) {
+    blocks.shift();
+    history = blocks.join("\n\n");
+  }
+  return `${head}${history}\n\n${newest}`.slice(0, limit);
 }
 
 export function caseCodeFor(threadKey: string): string {

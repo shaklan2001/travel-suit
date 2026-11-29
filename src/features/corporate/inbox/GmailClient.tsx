@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { OUTCOME_LABELS, OUTCOME_ORDER, type MailOutcome } from "../../../data/inbox-triage";
 import { ComposeWindow } from "./ComposeWindow";
+import { NewMessageWindow } from "./NewMessageWindow";
 import { ProviderMark } from "./ConnectPanel";
 import { Icon } from "./icons";
-import { MailList } from "./MailList";
+import { MailList, type Conversation } from "./MailList";
 import { MailView } from "./MailView";
 import { outcomeOf, PROVIDER_LABELS, type InboxItem, type useMailbox } from "./useMailbox";
 
@@ -25,15 +26,28 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
   const [accountOpen, setAccountOpen] = useState(false);
 
   const isDemo = mailbox.source === "demo";
-  const visible = mailbox.items.filter((item) => matchesView(item, view) && matchesQuery(item, query));
+  // One row per Gmail thread. The replies you sent, and the earlier mails in a chain, open inside that row.
+  const conversations = conversationsOf(mailbox.items);
+  const visible = conversations.filter(
+    (conversation) => matchesConversation(conversation, view) && conversationMatchesQuery(conversation, mailbox.items, query),
+  );
   const openItem = openId ? mailbox.items.find((item) => item.mail.id === openId) ?? null : null;
-  const openIndex = openItem ? visible.findIndex((item) => item.mail.id === openItem.mail.id) : -1;
+  const openIndex = openItem ? visible.findIndex((conversation) => conversation.item.mail.threadKey === openItem.mail.threadKey) : -1;
   const caseCode = openItem?.decision?.caseCode;
-  const caseThread = caseCode ? mailbox.items.filter((item) => item.decision?.caseCode === caseCode).reverse() : [];
+  // The whole conversation, oldest first: the Gmail thread, plus any mail the desk linked to the same case.
+  const caseThread = openItem
+    ? mailbox.items
+        .filter((item) => item.mail.threadKey === openItem.mail.threadKey || (caseCode && item.decision?.caseCode === caseCode))
+        .reverse()
+    : [];
 
   const open = (id: string) => {
     setOpenId(id);
-    mailbox.markRead(id);
+    const threadKey = mailbox.items.find((item) => item.mail.id === id)?.mail.threadKey;
+    // Opening a conversation marks every received mail in it as read, so the row stops showing as unread.
+    mailbox.items
+      .filter((item) => item.mail.threadKey === threadKey && !item.mail.outgoing && !item.read)
+      .forEach((item) => mailbox.markRead(item.mail.id));
   };
 
   const choose = (next: NavView) => {
@@ -53,13 +67,13 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
   const step = (direction: -1 | 1) => {
     const next = visible[openIndex + direction];
     if (next) {
-      open(next.mail.id);
+      open(next.item.mail.id);
     }
   };
 
-  const unread = mailbox.items.filter((item) => !item.read).length;
-  const countFor = (outcome: MailOutcome) => mailbox.items.filter((item) => outcomeOf(item) === outcome).length;
-  const reading = mailbox.items.filter((item) => item.decision === null).length;
+  const unread = conversations.filter((conversation) => conversation.unread).length;
+  const countFor = (outcome: MailOutcome) => conversations.filter((conversation) => outcomeOf(conversation.item) === outcome).length;
+  const reading = conversations.filter((conversation) => conversation.item.decision === null).length;
 
   return (
     <div className={`gm${navCollapsed ? " nav-collapsed" : ""}${navMobileOpen ? " nav-mobile-open" : ""}`}>
@@ -109,7 +123,7 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
               <div className="gm-account-menu">
                 <strong>Corporate travel desk</strong>
                 <span>{mailbox.mailboxAddress}</span>
-                <small>Connected through {PROVIDER_LABELS[mailbox.provider].via}, read-only.</small>
+                <small>Connected through {PROVIDER_LABELS[mailbox.provider].via}{isDemo ? ", demo mailbox" : ". Reads your inbox and sends only when you press Send"}.</small>
                 <button
                   type="button"
                   className="gm-outline-button"
@@ -127,7 +141,7 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
       </header>
 
       <nav className="gm-nav" aria-label="Mail folders">
-        {isDemo ? (
+        {isDemo || mailbox.source === "gmail" ? (
           <button type="button" className="gm-compose-button" onClick={() => setComposeOpen(true)}>
             <Icon name="edit" />
             <span>Compose</span>
@@ -137,7 +151,7 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
         <NavItem
           icon="starOutline"
           label="Starred"
-          count={mailbox.items.filter((item) => item.starred).length}
+          count={conversations.filter((conversation) => conversation.starred).length}
           active={view === "starred"}
           onClick={() => choose("starred")}
         />
@@ -162,7 +176,8 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
             item={openItem}
             caseThread={caseThread}
             position={{ index: Math.max(openIndex, 0), total: Math.max(visible.length, 1) }}
-            canSend={isDemo}
+            canSend
+            onSendReply={mailbox.sendReply}
             onBack={() => setOpenId(null)}
             onStep={step}
             onOpen={open}
@@ -172,8 +187,8 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
           />
         ) : (
           <MailList
-            items={visible}
-            emptyText={emptyText(mailbox.items.length, query)}
+            conversations={visible}
+            emptyText={emptyText(conversations.length, query)}
             canRefresh={mailbox.source === "gmail"}
             refreshing={mailbox.checking}
             onRefresh={() => void mailbox.checkNow()}
@@ -183,12 +198,15 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
         )}
       </main>
 
-      {composeOpen && mailbox.mailboxAddress ? (
+      {composeOpen && mailbox.mailboxAddress && isDemo ? (
         <ComposeWindow
           mailboxAddress={mailbox.mailboxAddress}
           onDeliver={mailbox.deliverTestMail}
           onClose={() => setComposeOpen(false)}
         />
+      ) : null}
+      {composeOpen && mailbox.mailboxAddress && !isDemo ? (
+        <NewMessageWindow from={mailbox.mailboxAddress} onSend={mailbox.sendNew} onClose={() => setComposeOpen(false)} />
       ) : null}
 
       {mailbox.toast ? (
@@ -240,6 +258,47 @@ function matchesQuery(item: InboxItem, query: string): boolean {
   }
   const { mail, decision } = item;
   return [mail.from, mail.subject, mail.body, decision?.caseCode ?? ""].some((field) => field.toLowerCase().includes(needle));
+}
+
+/**
+ * One conversation per Gmail thread, in the order the newest mail arrived. Items arrive newest first, so the first
+ * mail seen for a thread is its newest, and that is the one the row shows.
+ */
+function conversationsOf(items: InboxItem[]): Conversation[] {
+  const seen = new Set<string>();
+  const conversations: Conversation[] = [];
+  for (const item of items) {
+    if (item.mail.outgoing || seen.has(item.mail.threadKey)) {
+      continue;
+    }
+    seen.add(item.mail.threadKey);
+    const thread = items.filter((entry) => entry.mail.threadKey === item.mail.threadKey);
+    conversations.push({
+      item,
+      messageCount: thread.length,
+      unread: thread.some((entry) => !entry.mail.outgoing && !entry.read),
+      starred: thread.some((entry) => entry.starred),
+    });
+  }
+  return conversations;
+}
+
+/** A starred thread shows under Starred even when the star sits on an older message in it. */
+function matchesConversation(conversation: Conversation, view: NavView): boolean {
+  if (view === "starred") {
+    return conversation.starred;
+  }
+  return matchesView(conversation.item, view);
+}
+
+/** Search matches the thread when any message in it matches, not only the newest. */
+function conversationMatchesQuery(conversation: Conversation, items: InboxItem[], query: string): boolean {
+  if (!query.trim()) {
+    return true;
+  }
+  return items
+    .filter((item) => item.mail.threadKey === conversation.item.mail.threadKey)
+    .some((item) => matchesQuery(item, query));
 }
 
 function emptyText(total: number, query: string): string {

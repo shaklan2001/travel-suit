@@ -5,7 +5,7 @@ import { Icon } from "./icons";
 import { DEMO_MAILBOX_ADDRESS, type MailProvider } from "./useMailbox";
 
 const STEPS = [
-  { title: "Connect", text: "Sign in once with read-only mail access. The fleet can read mail. It cannot send or delete." },
+  { title: "Connect", text: "Sign in once with Google. The fleet reads your inbox and drafts replies. Mail is only sent when you press Send. It cannot delete anything." },
   { title: "Watch", text: "Every new mail is picked up as it lands. There is no run button." },
   { title: "Decide", text: "Intent Router reads each mail. Non-travel mail is left alone. Travel mail runs its path." },
   { title: "Hand off", text: "Only exceptions reach you: a decision to make, or a drafted reply to send." },
@@ -20,7 +20,7 @@ const PROVIDERS: { id: MailProvider; name: string; detail: string; button: strin
 const FORWARD_ADDRESS = "desk-7f3k2@in.mail.vibrium.ai";
 
 /** Shown before a mailbox is connected. The desk works the same on Outlook, Gmail, or a forwarded mailbox. */
-export function ConnectPanel({ onConnect }: { onConnect: (provider: MailProvider) => void }) {
+export function ConnectPanel({ onConnect, notice }: { onConnect: (provider: MailProvider) => void; notice: string | null }) {
   const [provider, setProvider] = useState<MailProvider>("outlook");
   const [copied, setCopied] = useState(false);
   const chosen = PROVIDERS.find((item) => item.id === provider) ?? PROVIDERS[0];
@@ -89,12 +89,18 @@ export function ConnectPanel({ onConnect }: { onConnect: (provider: MailProvider
         ))}
       </ol>
 
+      {notice ? (
+        <p className="meta" role="alert">
+          {notice}
+        </p>
+      ) : null}
+
       <div className="connect-actions">
         <button className={`primary-button gmail-button mx-connect ${provider}`} type="button" onClick={() => onConnect(provider)}>
           <Icon name="mail" /> {chosen.button}
         </button>
         <span className="meta">
-          {provider === "forward" ? "Read-only: the fleet only sees mail you forward." : "Read-only access. You can disconnect at any time."}
+          {provider === "forward" ? "Read-only: the fleet only sees mail you forward." : "Read and send access, no delete. You can disconnect at any time."}
         </span>
       </div>
     </section>
