@@ -95,20 +95,26 @@ export interface MailDecision {
 }
 
 /**
- * First gate, before any agent runs. A mail needs a concrete air-travel signal. Words like "book", "trip" or
- * "travel" alone are not enough, because personal mail uses them too. The classifier makes the final call.
+ * First gate, before any agent runs. Soft trip words alone are weak; flight/ticket/route signals, or a
+ * named city trip, let the mail through. The classifier still decides corporate vs suppress.
  */
 const TRAVEL_SIGNALS =
-  /\b(flights?|airlines?|airfares?|pnr|e-?tickets?|itinerary|one[- ]way|round[- ]trip|pax|economy class|business class|travel desk|corporate travel|ticketing|indigo|air india|vistara|akasa|spicejet)\b/i;
+  /\b(flights?|airlines?|airfares?|pnr|(?:e-)?tickets?|ticketing|itinerar(?:y|ies)|one[- ]way|round[- ]trip|pax|economy class|business class|travel desk|corporate travel|ticket booking|book(?:ing)?(?:\s+a)?\s+(?:flight|ticket)|indigo|air india|vistara|akasa|spicejet)\b/i;
 
 /** Bulk and promotional mail is never a desk request, even when it mentions flights. */
 const BULK_SIGNALS =
   /\b(unsubscribe|view in browser|newsletter|limited[- ]time offer|\d{1,3}% off|flash sale|lottery|you(?:'ve| have) won|claim your (?:prize|reward)|click here to (?:claim|win))\b/i;
 
 const ROUTE_CODES = /\b([A-Z]{3})\s*(?:-|–|—|→|to)\s*([A-Z]{3})\b/;
-/** City names, including the common Bangalore misspelling. Case does not matter: "delhi" is still Delhi. */
-const CITY_NAME = "delhi|new delhi|mumbai|bombay|bangalore|bengaluru|banglore|hyderabad|hydrabad|chennai|madras|kolkata|calcutta|pune|ahmedabad|goa|kochi|cochin|gurgaon|gurugram";
+/** Cities the gate recognises. Unknown cities still pass when TRAVEL_SIGNALS or trip-to-city hits. */
+const CITY_NAME =
+  "delhi|new delhi|mumbai|bombay|mubai|bangalore|bengaluru|banglore|hyderabad|hydrabad|chennai|madras|kolkata|calcutta|pune|ahmedabad|goa|kochi|cochin|gurgaon|gurugram|guwahati|gauhati|maldives|male";
 const CITY_TO_CITY = new RegExp(`\\b(?:${CITY_NAME})\\b\\s+to\\s+\\b(?:${CITY_NAME})\\b`, "i");
+/** "trip to Guwahati", "holiday in Maldives", "flights for Bangalore" — destination-only asks. */
+const TRIP_TO_CITY = new RegExp(
+  `\\b(?:trip|travel|flight|flights|holiday|visit|ticket|tickets|booking)\\s+(?:to|for|in)\\s+(?:${CITY_NAME})\\b`,
+  "i",
+);
 const ROUTE_WORDS = /\bfrom\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)(?:\s*\([A-Z]{3}\))?\s+to\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/;
 const ROUTE_FIELDS = /^from:\s*([A-Za-z ]+?)(?:\s*\([A-Z]{3}\))?\s*$[\s\S]*?^to:\s*([A-Za-z ]+?)(?:\s*\([A-Z]{3}\))?\s*$/im;
 const DATE_TEXT =
@@ -277,6 +283,7 @@ export function looksLikeTravelMail(subject: string, body: string): boolean {
     TRAVEL_SIGNALS.test(body) ||
     ROUTE_CODES.test(body) ||
     CITY_TO_CITY.test(text) ||
+    TRIP_TO_CITY.test(text) ||
     mentionsCityPair(text) ||
     hasRegionalTravelScript(text) ||
     isUnsupportedLanguageRequest(text)

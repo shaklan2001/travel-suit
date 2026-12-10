@@ -322,7 +322,7 @@ function LiveDetails({ run }: { run: FleetRun }) {
 
       {inventoryCheck ? (
         <p className="gm-live-line">
-          <strong>Inventory check:</strong> {inventoryCheck.matched} of {inventoryCheck.offered} match the {inventoryCheck.route} list for{" "}
+          <strong>Inventory check:</strong> {inventoryCheck.matched} of {inventoryCheck.offered} match the {inventoryCheck.route} board for{" "}
           {inventoryCheck.date}
           {inventoryMismatches.length > 0 ? `. ${inventoryMismatches.join(". ")}` : ". Every quoted flight is in the list."}
         </p>

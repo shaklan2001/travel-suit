@@ -14,9 +14,10 @@ const MONTH_INDEX: Record<string, number> = {
   jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
 };
 const CITY_NAMES = [
-  "new delhi", "delhi", "mumbai", "bombay", "bangalore", "bengaluru", "banglore",
+  "new delhi", "delhi", "mumbai", "bombay", "mubai", "bangalore", "bengaluru", "banglore",
   "hyderabad", "hydrabad", "chennai", "madras", "kolkata", "calcutta", "pune",
-  "ahmedabad", "goa", "kochi", "cochin", "gurgaon", "gurugram",
+  "ahmedabad", "goa", "kochi", "cochin", "gurgaon", "gurugram", "guwahati", "gauhati",
+  "maldives", "male",
 ];
 const AUTOMATED_SUBJECT = /^(automatic reply|auto-?reply|out of office|read:|accepted:|declined:|tentative:|delivery status notification|undeliverable)/i;
 const AUTOMATED_BODY = /\b(i am on leave|i am out of office|out of the office|mailer-daemon|delivery status notification|your request #\d+ has been received|this is an automated|auto-submitted:\s*auto-replied)\b/i;
@@ -417,13 +418,15 @@ function monthDayIso(body: string, clock: Clock | null): string | null {
 }
 
 function canonicalCity(city: string): string {
-  if (city === "bombay") return "mumbai";
+  if (city === "bombay" || city === "mubai") return "mumbai";
   if (city === "banglore" || city === "bengaluru") return "bangalore";
   if (city === "hydrabad") return "hyderabad";
   if (city === "madras") return "chennai";
   if (city === "calcutta") return "kolkata";
   if (city === "new delhi" || city === "gurgaon" || city === "gurugram") return "delhi";
   if (city === "cochin") return "kochi";
+  if (city === "gauhati") return "guwahati";
+  if (city === "male") return "maldives";
   return city;
 }
 

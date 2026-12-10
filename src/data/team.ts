@@ -18,13 +18,13 @@ export interface Persona {
  * (Aarav, Meera, Ravi…) keep it, so what the traveller hears on a call matches the roster.
  */
 export const TEAM: Record<string, Persona> = {
-  // Corporate travel desk
-  email_classifier: { name: "Diya Kapoor", gender: "f" },
-  email_extractor: { name: "Aarav Mehta", title: "Detail Extractor", gender: "m" },
-  case_linker: { name: "Ishaan Rao", gender: "m" },
-  policy_guard: { name: "Tanvi Joshi", gender: "f" },
+  // Corporate travel desk — flight path first; hotel itineraries are phase 2
+  email_classifier: { name: "Diya Kapoor", title: "Intent Router", gender: "f" },
+  email_extractor: { name: "Aarav Mehta", title: "Trip Extractor", gender: "m" },
+  case_linker: { name: "Ishaan Rao", title: "Case Linker", gender: "m" },
+  policy_guard: { name: "Tanvi Joshi", title: "Policy Guard", gender: "f" },
   flight_options: { name: "Meera Iyer", title: "Flight Search", gender: "f" },
-  fare_revalidator: { name: "Vihaan Malhotra", gender: "m" },
+  fare_revalidator: { name: "Vihaan Malhotra", title: "Fare Check", gender: "m" },
   booking_payload: { name: "Sara Fernandes", title: "Booking Builder", gender: "f" },
   reply_composer: { name: "Anika Sharma", title: "Reply Writer", gender: "f" },
   orchestrator: { name: "Kabir Sethi", title: "Desk Lead", gender: "m" },

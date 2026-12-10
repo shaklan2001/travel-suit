@@ -7,7 +7,7 @@ import { DEMO_MAILBOX_ADDRESS, type MailProvider } from "./useMailbox";
 const STEPS = [
   { title: "Connect", text: "Sign in once with Google. The fleet reads your inbox and drafts replies. Mail is only sent when you press Send. It cannot delete anything." },
   { title: "Watch", text: "Every new mail is picked up as it lands. There is no run button." },
-  { title: "Decide", text: "Intent Router reads each mail. Non-travel mail is left alone. Travel mail runs its path." },
+  { title: "Decide", text: "Intent Router reads each mail. Flight asks get options. Spam and hotel-only itineraries are left alone." },
   { title: "Hand off", text: "Only exceptions reach you: a decision to make, or a drafted reply to send." },
 ];
 

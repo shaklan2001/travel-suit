@@ -21,7 +21,8 @@ const corporateAgents: AgentCard[] = [
     kind: "functional",
     autonomy: "fully_auto",
     version: "1.4.0",
-    summary: "Reads the thread and chooses new request, confirmation, modification, clarification, FYI, or cancellation.",
+    summary:
+      "Reads the thread and chooses new request, confirmation, modification, clarification, FYI, or cancellation. Flight and ticket asks run even when the trip sounds personal; hotel itineraries without a flight ask stay out.",
     channels: ["Email"],
     skills: ["Intent classification", "Suppress FYI noise"],
     inputs: "Full email thread",
@@ -72,9 +73,9 @@ const corporateAgents: AgentCard[] = [
     role: "Search and quotation",
     kind: "analytical",
     autonomy: "draft",
-    version: "1.6.1",
+    version: "1.7.0",
     summary:
-      "Turns a TravelOne search into ranked options and a quotation mail. Each option carries its cancellation fee, reschedule terms and baggage allowance. Fares are not stored in this suite.",
+      "Ranks flights from the search board (dummy inventory until TravelOne is live) and drafts the quotation. Picks only listed flights. Each option carries cancellation, reschedule and baggage terms.",
     channels: ["TravelOne", "Email"],
     skills: ["Option ranking", "Fare rules", "Quote draft"],
     inputs: "Structured trip",

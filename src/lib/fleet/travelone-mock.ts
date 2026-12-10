@@ -1,30 +1,15 @@
+import { airportCodeOf } from "../../data/flight-inventory";
 import type { JsonObject } from "./types";
 
 /**
- * Deterministic TravelOne UAT stand-ins. The live TravelOne search and revalidation APIs are
- * not connected yet. The quotation worker answers from its own UAT inventory table, and these
- * payloads only show the request that would go to TravelOne. Swap them for real calls later.
+ * Deterministic TravelOne UAT stand-ins. Live search and revalidation are not connected yet.
+ * The quotation worker picks from the dummy inventory built for the request. Swap these for
+ * real TravelOne calls when the API is ready.
  */
 
-const CITY_CODES: [RegExp, string][] = [
-  [/DEL|DELHI/, "DEL"],
-  [/BOM|MUMBAI/, "BOM"],
-  [/BLR|BANGALORE|BENGALURU/, "BLR"],
-  [/HYD|HYDERABAD/, "HYD"],
-  [/MAA|CHENNAI/, "MAA"],
-  [/CCU|KOLKATA/, "CCU"],
-  [/PNQ|PUNE/, "PNQ"],
-  [/AMD|AHMEDABAD/, "AMD"],
-];
-
-function airportCode(value: unknown): string {
-  const text = String(value ?? "").toUpperCase();
-  return CITY_CODES.find(([pattern]) => pattern.test(text))?.[1] ?? text.slice(0, 3);
-}
-
 export function mockTravelOneSearch(extraction: JsonObject): JsonObject {
-  const origin = airportCode(extraction.originAirport || extraction.originCity);
-  const destination = airportCode(extraction.destinationAirport || extraction.destinationCity);
+  const origin = airportCodeOf(extraction.originAirport || extraction.originCity);
+  const destination = airportCodeOf(extraction.destinationAirport || extraction.destinationCity);
 
   return {
     api: "TravelOne.FlightSearch",

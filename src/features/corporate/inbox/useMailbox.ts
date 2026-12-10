@@ -141,15 +141,16 @@ const SETTLED: Record<SettledReason, { summary: string; resolution: string }> = 
   },
 };
 /**
- * Tells the classifier what this mailbox is for. The inbox also receives personal and unrelated mail, which the
- * desk must ignore. The suppressReason prefix is how the desk tells "not travel" apart from an internal FYI.
+ * Tells the classifier what this mailbox is for. Flight asks always run — family wording does not block a search.
+ * Hotel/package itineraries without a flight ask stay out of scope (phase 2).
  */
 const DESK_BRIEF =
-  "Desk: this mailbox is the corporate travel desk. Only corporate business-travel requests are actioned " +
-  "(flights, changes, confirmations, cancellations). Classify normally. Internal FYIs and status notes about business " +
-  "travel stay fyi_internal with a normal suppressReason. Only when the mail has nothing to do with corporate " +
-  "business travel (personal chat, family, spam, marketing, other business) set primaryIntent to " +
-  '"fyi_internal", shouldAct to false and suppressReason to "not_travel: <short reason>".';
+  "Desk: corporate travel desk for air travel. Action any mail that asks for flights, tickets, a city trip, " +
+  "holiday travel to a destination, a booking resume, a change, a confirmation or a cancellation — including " +
+  "family or weekend wording. Extract origin, destination and date; if one is missing, clarify (do not invent). " +
+  "Do not suppress just because the trip sounds personal. Suppress only spam, pure FYI with no booking ask, or " +
+  "explicit hotel-only / multi-day package itinerary asks with no flight or destination booking " +
+  "(suppressReason not_travel: itinerary_phase2). Internal FYIs stay fyi_internal.";
 /** Each travel mail is up to nine worker runs, so only a few go to the fleet at once. */
 const MAX_PARALLEL_FLEET_RUNS = 3;
 

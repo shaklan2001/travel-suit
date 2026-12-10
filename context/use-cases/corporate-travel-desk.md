@@ -56,4 +56,6 @@ Corporate travel is not ticketed on the traveller's word alone. After the travel
 - Cancellation: stop booking, acknowledge, close the case.
 - If policy blocks the trip, the case escalates. It does not book.
 
-Fares are not stored here. A live quote comes from TravelOne at run time.
+Until TravelOne search is live, Meera quotes from a deterministic dummy board built for whatever origin, destination and date the extractor read. Any city pair gets options so testers can exercise the full path. Hotel and multi-day holiday itineraries without a flight ask stay out of this desk (phase 2).
+
+Fares are not stored here. A live quote will come from TravelOne when that API is wired.

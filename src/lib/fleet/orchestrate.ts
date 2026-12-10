@@ -218,15 +218,20 @@ async function runGuidedFleet(
   }
 
   const travelOne: NonNullable<FleetRun["travelOne"]> = { search: mockTravelOneSearch(extraction) };
+  // Dummy board for this route/date until TravelOne search is live. Always non-empty when extract has a trip.
   const listed = inventoryForRequest(extraction);
 
-  // Every option carries its cancellation, date-change and baggage terms into the quote, revalidation and payload.
-  // The day's rows go with the search so the worker can pick from the list instead of inventing a flight.
+  // Worker must pick from `inventory` only — do not invent flights outside that board.
   const quoted = withFareRules(
     await run.exec("flight_options", {
       extracted_request_json: json(extraction),
       policy_json: json(policy),
-      search_api_json: json({ ...travelOne.search, inventory: listed }),
+      search_api_json: json({
+        ...travelOne.search,
+        inventory: listed,
+        instruction:
+          "Quote only from inventory. Rank 3–5 options. If inventory is empty, say no flights were returned.",
+      }),
     }),
   );
   const options: JsonObject = { ...quoted, inventoryCheck: checkOptionsAgainstInventory(extraction, quoted) };
