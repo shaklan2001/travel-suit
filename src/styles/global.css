@@ -3888,3 +3888,104 @@ td .kx-code { margin-left: 0.4rem; }
   .bk-file { position: static; }
   .bk-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---------- Vibrium Forge (coming soon) ---------- */
+.forge-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+.forge-header h1 { margin: 0.2rem 0 0.55rem; max-width: 36rem; }
+.forge-soon-pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.35rem 0.75rem;
+}
+.forge-stages {
+  list-style: none;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+.forge-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 0;
+  min-width: 8.5rem;
+  padding: 0.55rem 0.7rem;
+  margin: 0;
+}
+.forge-step-num {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.forge-step-num.on { background: var(--accent); color: var(--accent-ink); }
+.forge-stage-label { font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.forge-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr);
+  gap: 1rem;
+}
+.forge-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+}
+.forge-hero h2 { margin: 1rem 0 0.4rem; }
+.forge-hero p { margin: 0; max-width: 28rem; color: var(--muted); }
+.forge-spark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+  background: var(--brand-gradient);
+  color: #fff;
+}
+.forge-spark svg { width: 1.65rem; height: 1.65rem; }
+.forge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 1.4rem;
+}
+.forge-actions a { text-decoration: none; }
+.forge-ship { padding: 1.1rem 1.15rem; }
+.forge-ship h2 { margin: 0; font-size: 0.92rem; }
+.forge-ship > .meta { margin: 0.35rem 0 0.9rem; }
+.forge-ship ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.forge-ship li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.65rem;
+  background: var(--muted-bg);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.forge-soon-tag { font-size: 0.7rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+@media (max-width: 900px) {
+  .forge-grid { grid-template-columns: 1fr; }
+}

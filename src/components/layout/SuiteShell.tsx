@@ -11,9 +11,12 @@ import { SuiteNavLink } from "./SuiteNavLink";
 const NAV_GROUPS = ["Plan", "Book", "Care", "Audit"] as const;
 /** Suite-wide pages that are not a process module, listed right under Suite Home. */
 const SUITE_LINKS = [
+  { id: "forge", href: "/forge", label: "Vibrium Forge", highlight: true, badge: "New" },
   { id: "roi", href: "/roi", label: "Suite ROI", highlight: false },
-  { id: "travel-agents", href: "/travel-agents", label: "Travel Agents", highlight: true },
+  { id: "travel-agents", href: "/travel-agents", label: "Agents", highlight: true, badge: "Team" },
 ] as const;
+/** Extra nav rows that sit inside a process group (not a full process module). */
+const GROUP_LINKS = [{ id: "agency", href: "/agency", label: "Travel agents", group: "Plan", badge: "Soon" }] as const;
 const LOGO_SRC = "https://vibrium-artifacts.s3.ap-south-1.amazonaws.com/site-artifacts/Vibrium-Logo.png";
 const COLLAPSE_KEY = "vts.sidebar.collapsed";
 const DESKTOP_QUERY = "(min-width: 981px)";
@@ -66,8 +69,14 @@ function NavGlyph({ id }: { id: string }) {
   if (id === "audit") {
     return <Glyph><path d="M9 4h6v3H9z" /><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></Glyph>;
   }
+  if (id === "forge") {
+    return <Glyph><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z" /><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z" /><path d="M5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6z" /></Glyph>;
+  }
   if (id === "travel-agents") {
     return <Glyph><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z" /><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z" /><path d="M5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6z" /></Glyph>;
+  }
+  if (id === "agency") {
+    return <Glyph><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></Glyph>;
   }
   if (id === "roi") {
     return <Glyph><path d="M4 19V5" /><path d="M4 19h16" /><path d="m7 15 4-4 3 3 5-6" /><path d="M16 8h3v3" /></Glyph>;
@@ -83,6 +92,12 @@ function useBreadcrumbs(pathname: string) {
   const suitePage = SUITE_LINKS.find((link) => link.id === processId);
   if (suitePage) {
     crumbs.push({ label: suitePage.label });
+    return crumbs;
+  }
+  const groupLink = GROUP_LINKS.find((link) => link.id === processId);
+  if (groupLink) {
+    crumbs.push({ label: groupLink.group });
+    crumbs.push({ label: groupLink.label });
     return crumbs;
   }
 
@@ -247,7 +262,7 @@ export function SuiteShell({ children }: SuiteShellProps) {
             <SuiteNavLink key={link.id} className={link.highlight ? "nav-link nav-link-featured" : "nav-link"} href={link.href} label={link.label}>
               <NavGlyph id={link.id} />
               <span className="fade-label">{link.label}</span>
-              {link.highlight ? <span className="nav-badge fade-label">Team</span> : null}
+              {"badge" in link && link.badge ? <span className="nav-badge fade-label">{link.badge}</span> : null}
             </SuiteNavLink>
           ))}
           {NAV_GROUPS.map((group) => {
@@ -280,6 +295,13 @@ export function SuiteShell({ children }: SuiteShellProps) {
                       >
                         <NavGlyph id={processModule.id} />
                         <span className="fade-label">{processModule.menuLabel}</span>
+                      </SuiteNavLink>
+                    ))}
+                    {GROUP_LINKS.filter((link) => link.group === group).map((link) => (
+                      <SuiteNavLink key={link.id} className="nav-link" href={link.href} label={link.label}>
+                        <NavGlyph id={link.id} />
+                        <span className="fade-label">{link.label}</span>
+                        <span className="nav-badge fade-label">{link.badge}</span>
                       </SuiteNavLink>
                     ))}
                   </div>

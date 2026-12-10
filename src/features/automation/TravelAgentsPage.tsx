@@ -16,7 +16,7 @@ export function TravelAgentsPage() {
     <main className="page">
       <header className="page-header">
         <p className="kicker">Your travel team</p>
-        <h1>Travel Agents</h1>
+        <h1>Agents</h1>
         <p className="lede">
           The conversational and functional agents behind each travel process: who they are, what they do, and how far
           they go on their own.

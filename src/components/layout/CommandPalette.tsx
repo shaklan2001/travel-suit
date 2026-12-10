@@ -12,7 +12,10 @@ interface PaletteItem {
 
 const ITEMS: PaletteItem[] = [
   { href: "/home", title: "Suite Home", hint: "Command Center" },
+  { href: "/forge", title: "Vibrium Forge", hint: "Brief → agents and workflow · Coming soon" },
   { href: "/roi", title: "Suite ROI", hint: "ROI calculator by division" },
+  { href: "/travel-agents", title: "Agents", hint: "Every AI agent in the suite" },
+  { href: "/agency", title: "Travel agents", hint: "Onboard partner agents · Coming soon" },
   ...PROCESSES.flatMap((processModule) => {
     const base = `/${processModule.id}`;
     return [
