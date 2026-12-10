@@ -1,0 +1,251 @@
+Travel & Hospitality Suite - BRD: AI Concierge
+1. Overview and scope Most guest contact is about small, frequent requests and questions: "can I get extra towels" , "what time is breakfast" , "my AC isn't working" , "book me a table at 8" . These reach the hotel by phone, front desk visits and, increasingly, WhatsApp, and are relayed between departments by hand. Requests get lost, nobody knows if they were done, and complaints surface at checkout or in reviews. This BRD defines an AI concierge that understands each request, completes it or routes it to the right team with a deadline, follows it through, and hands over to people when it should.
+In scope
+• Channels: WhatsApp (text, voice notes, images), inbound voice (the hotel's phone number and in-room phone extensions through the property's telephone exchange), and outbound AI calls for follow-up.
+• Stages: before arrival (questions), during the stay or trip, and after departure (lost property, invoices, feedback).
+• Products: own hotels (in-stay services) and travel packages (on-trip support: transfers, activities, disruptions).
+• Intent library: the catalogue of guest intents, with the information each needs, how each is fulfilled, which team owns it, and its service time limit (SLA).
+• Service workflows: the request lifecycle and the specific flows for the main request types.
+• Routing and escalation: which team or person gets each request, how fast it must be acknowledged and resolved, and when and how it goes up to supervisors and managers.
+• Staff side: request notifications and a staff app or console to accept, update and close requests. Dependencies Needs From Guest, booking, stay status, room number PMS (through Booking BRD integrations) Bookings, changes, cancellations, payment links on WhatsApp Booking Management BRD Online check-in, arrival details Pre-Arrival BRD Communication rules (consent, quiet hours, recording, AI disclosure, caller verification) Booking BRD
+BR-BK-100 to 108, 118 Voice agent, WhatsApp, campaigns, scheduler Vibrium platform Service request or ticketing system Client's system, or the request module defined here •
+BR-CG-000 The concierge is enabled per property and per package product (concierge.enabled), and each intent can be switched on or off per property.
+2. Research summary Hotels have long used service-request systems for housekeeping and maintenance, and many now take guest requests on WhatsApp. What usually stays manual is understanding the request, getting it to the right team, and telling the guest it's done. Observations below are general industry practice, used as configurable defaults. What guests ask for
+• Information is the largest share: timings (breakfast, pool, gym, checkout), Wi-Fi, directions, facilities, local recommendations.
+• Service requests come next: housekeeping (towels, toiletries, cleaning), amenities (iron, extra pillows, baby cot), in-room dining, maintenance (AC, TV, plumbing, lights), transport.
+• Reservations: restaurant, spa, activities, airport transfers.
+• Stay changes: late checkout, room change, extra night (handled with the booking system).
+• Problems and complaints: noise, cleanliness, delays, billing disputes. These matter most for reviews and need the fastest human attention.
+• Packages on-trip: "my driver isn't here" , "my flight is delayed" , "can I move tomorrow's tour" . How service operations work
+• Each request type belongs to a department: housekeeping, food and beverage (F&B), engineering or maintenance, front office, concierge desk, spa, security, transport. For packages, the operations team and suppliers own it.
+• Requests have response time standards: e.g. towels within 15–20 minutes, maintenance acknowledged within 10 minutes, in-room dining within 30–45 minutes.
+• Supervisors and duty managers step in when standards are missed or a guest is unhappy; complaints often need a service-recovery gesture (apology, upgrade, credit) that only managers can authorise.
+• Staff work in shifts and move around the property; mobile notifications and acknowledgement are essential. Pain points this BRD addresses Pain today Response Phones ring unanswered at peak times; WhatsApp replies are slow AI answers instantly on both, in the guest's language Requests relayed by phone between departments and forgotten Structured service request, routed automatically with a deadline Guests don't know if a request is being handled Acknowledgement, updates and "done" message, then a quick check that it was resolved Pain today Response Complaints discovered at checkout or online Sentiment and complaint detection with immediate
+escalation to a duty manager Same questions answered by staff all day AI answers from a curated knowledge base No data on service performance Times, SLAs, escalations and satisfaction per department and request type
+3. Personas and departments Persona Goal Surface Guest (in stay) Get things done quickly without calling or walking to the desk WhatsApp, in-room phone, mobile phone Guest (before / after stay) Answers and help without waiting on hold WhatsApp, phone Traveller (package, on trip) Help when something goes wrong far from home WhatsApp, phone Department staff (housekeeping attendant, engineer, server, driver) Clear tasks with room, details and deadline Staff app (mobile) or WhatsApp staff number Department supervisor Assign and track the team's requests; handle escalations Staff app, console Duty manager / front office
+manager Handle complaints, service recovery and serious escalations Staff app, phone, console Operations (packages) Resolve on-trip issues with suppliers Console Concierge admin Maintain intents, knowledge, routing, SLAs Console Departments (configurable per property) Code Department Typical requests HK Housekeeping Towels, toiletries, cleaning, turndown, amenities, laundry ENG Engineering / maintenance AC, plumbing, electrical, TV, safe, door lock FB Food & beverage In-room dining, restaurant reservations, bar, minibar FO Front office Late checkout, room change, keys, billing, wake-up calls, luggage
+Code Department Typical requests CON Concierge desk Local recommendations needing a human, tickets, special arrangements SPA Spa & wellness Spa bookings, gym, pool TRN Transport Airport transfers, cabs, car hire SEC Security Safety concerns, lost property, disturbances DM Duty manager Complaints, service recovery, escalations OPS Package operations On-trip changes, supplier issues, disruptions
+4. How the concierge works Every message or call goes through the same pipeline. The AI agent does the understanding and the talking; the actions are always done by systems (PMS, service request module, booking engine) under the rules in sections 7–9, never improvised. Fulfilment types Type Meaning Example ANSWER Answered from the curated knowledge base or a system lookup "What time is breakfast?" SELF_SERVE Completed directly in a connected system within rules Wake-up call set in the phone system; late checkout until 12:00 granted in PMS when free REQUEST A service request is created for a department,
+with an SLA "Two extra towels please" BOOKING Passed to the booking engine (stay changes, add-ons, spa, transfers) with price, consent and payment link "Book a spa massage tomorrow at 5" HANDOVER Passed to a person with the conversation so far "I want to speak to the manager" ￼ Type Meaning Example EMERGENCY Emergency workflow (section 6.10) "Someone has collapsed in the room" One message can carry several intents ("two towels and is the pool open now?"): each is handled, and the guest gets one combined reply.
+5. Intent library The intent library is the catalogue the concierge works from: each intent has an ID, what it means, the details (slots) it needs, how it's fulfilled, which team owns it, and its default SLA (acknowledge / resolve, in minutes). The library is configuration: intents, slots, owners and SLAs can be changed per property without code, and new intents added (section 9.3). SLA: Ack = staff accept the request; Res = request done. " - " = not applicable. Stages: P = before arrival, S = during stay or trip, D = after departure.
+5.1 Information ID Intent Example Slots Fulfilment Owner Stages IN-A01 Facility hours "When does the pool close?" Facility ANSWER - P S IN-A02 Wi-Fi details "What's the Wi-Fi password?" - ANSWER (only to verified in-house guest) - S IN-A03 Directions and address "How do I get there from the airport?" From ANSWER (map link) - P S IN-A04 Check-in / checkout times "What time is checkout?" - ANSWER - P S IN-A05 Policies "Are pets allowed?" Topic ANSWER - P S IN-A06 Menus and dining options "What's on the room-service menu?" Outlet ANSWER (menu link) - S IN-A07 Local recommenda tions "Good seafood place
+nearby?" Type, budget, distance ANSWER from curated list; CON if special CON P S IN-A08 Destination information "Best time to visit the fort?" Place ANSWER from destination knowledge - P S ID Intent Example Slots Fulfilment Owner Stages IN-A09 My booking details "What's included in my package?" - ANSWER from booking (verified guest) - P S IN-A10 Status of my request "Are my towels coming?" Request ANSWER from request status - S
+5.2 Housekeeping and amenities ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-B01 Towels or linen "Two extra towels" Item, quantity REQUEST HK 5 / 20 IN-B02 Toiletries "More shampoo please" Item, quantity REQUEST HK 5 / 20 IN-B03 Room cleaning "Please clean my room now" Time preference REQUEST HK 10 / 60 IN-B04 Do not disturb / skip cleaning "Don't clean today" Date SELF_SERVE (housekeeping schedule) HK - IN-B05 Amenity item "Can I get an iron?" / baby cot / extra pillow Item REQUEST (chargeable items → BOOKING) HK 5 / 30 IN-B06 Laundry pickup "Laundry pickup please" Express or normal
+REQUEST HK 10 / 30 (pickup) IN-B07 Turndown "Turndown at 8 pm" Time REQUEST HK 10 / at time
+5.3 Maintenance ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-C01 Air conditioning / heating "AC isn't cooling" Symptom REQUEST ENG 5 / 30 ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-C02 Plumbing "Toilet is blocked" / "no hot water" Symptom REQUEST ENG 5 / 30 IN-C03 Electrical and lights "Bedside lamp not working" Item REQUEST ENG 5 / 30 IN-C04 TV, Wi-Fi not working "Wi-Fi keeps dropping" Symptom ANSWER (troubleshooting) then REQUEST ENG 10 / 45 IN-C05 Safe locked "Can't open the safe" - REQUEST (identity re-check at room) ENG + SEC 5 / 20 IN-C06 Door or key card "My key doesn't
+work" - REQUEST (new key at desk or brought to room after ID check) FO 5 / 15 IN-C07 Major fault (water leak, no power) "Water is pouring from the ceiling" - REQUEST priority P1 + room move offer ENG + DM 2 / 15
+5.4 Food and beverage ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-D01 In-room dining order "One club sandwich and a cola" Items, quantities, notes, delivery time REQUEST via POS order; charged to room FB 5 / 35 IN-D02 Restaurant reservation "Table for 4 at 8 pm" Outlet, date, time, party BOOKING (table system) FB - IN-D03 Dietary or allergy note "I'm allergic to peanuts" Details SELF_SERVE (profile note + alert to FB) FB 15 / - IN-D04 Minibar refill "Refill the minibar" - REQUEST FB 10 / 60
+5.5 Front office and stay ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-E01 Late checkout "Can I check out at 2?" Time SELF_SERVE if free and within policy; else BOOKING (paid) or REQUEST to FO FO 10 / 30 IN-E02 Room change "Can I change rooms? It's noisy" Reason REQUEST (complaint flag if reason is a problem) FO + DM 5 / 30 IN-E03 Extend stay "Can I stay one more night?" Nights BOOKING (modification) - - IN-E04 Wake-up call "Wake me at 6:30" Time SELF_SERVE (phone system); AI call fallback FO - IN-E05 Luggage storage or help "Hold my bags after checkout" Time, count REQUEST FO 10 /
+30 IN-E06 Bill / folio query "What's this charge on my bill?" Charge ANSWER (folio lookup) then REQUEST if disputed FO 10 / 60 IN-E07 Invoice copy "Send me my invoice" Email SELF_SERVE (from PMS) FO - IN-E08 Express checkout "I'd like to check out" - SELF_SERVE if balance zero; else payment link FO - IN-E09 Extra key "Need another key" - REQUEST (ID check at desk) FO 5 / 15
+5.6 Spa, leisure, transport ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-F01 Spa booking "Massage tomorrow at 5" Treatment, date, time, therapist preference BOOKING (spa system) SPA - ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-F02 Activity or tour "Book the sunset cruise" Activity, date, people BOOKING CON / OPS - IN-G01 Airport transfer "Car to the airport at 5 am" Date, time, people, bags BOOKING TRN - IN-G02 Taxi now "Can you get me a cab?" Destination REQUEST TRN / CON 3 / 15
+5.7 Packages on trip ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-H01 Driver not here "My driver isn't at the airport" Location REQUEST P1 (call driver, supplier) OPS 2 / 15 IN-H02 Flight delay or disruption "My flight is delayed 3 hours" Flight SELF_SERVE (re-time transfer, inform hotel); REQUEST if more needed OPS 5 / 30 IN-H03 Change activity date "Move tomorrow's tour to Friday" Activity, new date BOOKING (modification under supplier rules) OPS - IN-H04 Itinerary question "What time is pickup tomorrow?" - ANSWER from booking - -
+5.8 Complaints, feedback, safety, general ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-I01 Complaint "The room is dirty and nobody is answering" Topic REQUEST priority P1 + escalation (section 6.8) DM + department 5 / 30 IN-I02 Noise "The next room is very loud" Room or source REQUEST SEC / FO 5 / 20 ID Intent Example Slots Fulfilment Owner SLA Ack / Res IN-I03 Compliment or feedback "Your staff were wonderful" Staff, area SELF_SERVE (record + thank) - - IN-J01 Medical emergency "Someone collapsed" Location EMERGENCY SEC + DM Immediate IN-J02 Fire, smoke, gas "I smell smoke" Location EMERGENCY SEC + ENG +
+DM Immediate IN-J03 Security threat or harassment "Someone is trying to open my door" Location EMERGENCY SEC + DM Immediate IN-J04 Lost property "I left my charger in the room" Item, date, room REQUEST SEC / FO 60 / 1440 IN-K01 Speak to a person "Let me talk to someone" - HANDOVER FO / call centre 2 / - IN-K02 Cancel a request "Never mind the towels" Request SELF_SERVE - - IN-K03 Change language or channel "Can we speak Hindi?" Language SELF_SERVE - - IN-K04 Resend payment link "I didn't get the payment link" - SELF_SERVE (Booking BRD link) - - IN-K05 Out of scope / unknown Anything not matched
+- Clarify once, then HANDOVER FO 5 / -
+6. Service workflows
+6.1 Request lifecycle (all REQUEST intents) ￼ Priorities Priority Meaning Examples Default SLA (ack / resolve) P1 Urgent: guest can't use the room or is upset Water leak, no power, locked out, driver missing, complaint 2 / 15 P2 Affects comfort now AC, hot water, noise 5 / 30 P3 Standard request Towels, amenities, minibar 5 / 20–60 (per intent) P4 Scheduled Turndown at 8 pm, laundry pickup tomorrow At the requested time The intent sets the starting priority; it is raised one level for VIP guests, repeat requests for the same issue, or negative sentiment (section 8).
+6.2 Housekeeping and amenity request (IN-B01 to B07) Step What happens
+1 Guest: "Two extra towels and a toothbrush, please. " Concierge confirms items and quantity
+2 Request created for HK, room number from PMS, P3; guest told: "Sent to housekeeping; they'll bring them within 20 minutes. "
+3 Attendant on that floor gets it in the staff app, accepts, delivers, marks done
+4 Guest gets "Delivered. Anything else?"; no reply in 30 min → resolved
+5 Chargeable items (extra bed, baby cot where charged) go through BOOKING with price and consent before the request is created
+6.3 Maintenance (IN-C01 to C07) Step What happens
+1 Concierge offers quick fixes from the knowledge base where safe (e.g. AC remote mode, Wi-Fi reconnection steps), at most one attempt
+2 Not fixed → request to ENG with symptom, room, priority P2 (P1 for leaks, no power, safety)
+3 Guest asked if the engineer may enter when they're out, and given the expected time
+4 If the engineer marks "can't fix today" , FO and DM are alerted and the guest is offered a room move (section 6.8 recovery if appropriate) Step What happens
+5 Done → guest asked "Is it working now?"; "no" reopens as P1
+6.4 In-room dining (IN-D01) Step What happens
+1 Concierge shows the menu available now (by time of day), takes items, quantities, notes; checks guest allergies on file and asks about allergies if none recorded
+2 Reads back the order with total including taxes and service charge; guest confirms
+3 Order posted to the POS and charged to the room (or payment link if the room can't take charges, e.g. no guarantee); FB ticket created
+4 Guest told the expected delivery time; updates if the kitchen changes it
+5 Delivered → resolved
+6.5 Reservations (restaurant, spa, transfer, activity) Uses the BOOKING fulfilment. The concierge checks availability in the outlet's system, offers up to 3 slots, confirms price and cancellation terms, and takes consent. A payment link goes on WhatsApp when the service needs prepayment (Booking BRD
+BR-BK-047); otherwise the charge goes to the room. The reservation is confirmed on WhatsApp, with a reminder before the slot.
+6.6 Late checkout (IN-E01) Condition Outcome Room not needed for an arrival that night and request ≤ free limit (default 12:00) Granted automatically in PMS; guest told Later time and room available Offered at the property's charge (BOOKING, consent, payment link or room charge) Room needed / occupancy above threshold REQUEST to FO to decide within 30 min; guest told it's being checked Loyalty tier with guaranteed late checkout Granted to the tier's time
+6.7 Wake-up call (IN-E04) Set in the property's phone system (in-room call). If the phone system can't take it, the AI agent places the wake-up call to the room or the guest's mobile at the time, with one retry after 5 minutes. No answer after the retry alerts FO to check on the guest.
+6.8 Complaint and service recovery (IN-I01, I02, and any negative-sentiment request) Step What happens
+1 Concierge acknowledges and apologises in plain words, without blaming or arguing; never offers compensation itself
+2 Request P1 to the owning department and the duty manager, with the conversation and sentiment
+3 Guest told: "I've passed this to our duty manager, {name}, who'll contact you within 10 minutes. "
+4 Duty manager calls or visits, fixes, and records any recovery gesture (apology, room move, credit, upgrade) within their authority
+5 Within 2 hours of resolution, concierge asks the guest whether things are better; "no" re-escalates to the front office manager
+6.9 Lost property (IN-J04) The concierge records the item, date, room and description, and creates a request for SEC/FO. If the item is found, the guest is told and offered collection or shipping (shipping cost by payment link). If it isn't found within 7 days, the guest is told and the case closed. Items are described back only to the verified guest.
+6.10 Emergency (IN-J01 to J03) Step What happens
+1 Detected from words (e.g. "collapsed" , "bleeding" , "fire" , "smoke" , "can't breathe" , "someone is in my room") or distress, in any language, before any other intent
+2 Immediately: alert to SEC and DM by app push and phone call, with room or location; the property's emergency line is called by the system where configured
+3 Guest told the local emergency number and the property's emergency instructions (e.g. "Leave the room, use the stairs, not the lift") from the property's approved safety script
+4 On voice: the call is transferred to a human at once (front desk or security); on WhatsApp: a staff member takes over the chat
+5 The AI never gives medical advice, never asks the guest to wait while it collects details, and never closes an emergency itself; a human closes it
+6.11 Package on-trip: driver not at pickup (IN-H01) Step What happens
+1 Concierge checks the transfer record and the flight's actual arrival time (core booking platform IP-04/05)
+2 Sends the driver's name, phone and meeting point again, and calls the driver or supplier through OPS
+3 Tells the traveller what's happening within 5 minutes, with the driver's new time
+4 No driver within 15 minutes of the update → OPS arranges a taxi at the client's cost and tells the traveller; supplier issue logged
+6.12 Checkout and billing (IN-E06 to E08) A folio query is answered from the PMS folio, item by item. A disputed charge becomes an FO request, and the concierge never removes a charge itself. Express checkout works only with a zero balance or after the guest pays the payment link; the invoice is then emailed and the checkout recorded in the PMS.
+7. Routing rules Routing decides which team and which person gets each request or handover, and how they're told. Rule tables use the same format as the other BRDs: Toggle, Always on or Fixed; the most specific scope wins (tenant → brand → property → department → intent). ID Rule Parameter Default Options / range On/Off Scope
+BR-CG-010 The owner department comes from the intent library; a property can override it per intent - - - Fixed -
+BR-CG-011 Assignee within the department: staff on duty covering the room's zone or floor, then the one with the fewest open requests, then the right skill (e.g. routing.as sign_order Zone, load, skill Any order; round-robin Always on Department ￼ ID Rule Parameter Default Options / range On/Off Scope plumber vs electrician from the symptom)
+BR-CG-012 Duty rosters come from the client's scheduling system or a weekly upload; staff can go on or off duty in the app routing.ro ster_sourc e Upload Upload, API Always on Property
+BR-CG-013 Department closed (e.g. spa at night): route to the alternate owner, or schedule for opening time and tell the guest routing.af ter_hours Per department Alternate department ; schedule Always on Department
+BR-CG-014 Requests needing more than one department create linked requests (e.g. safe locked: ENG + SEC); the guest sees one request - - - Fixed -
+BR-CG-015 Not accepted within the acknowledge SLA → reassigned to the next available person; after N reassignments → supervisor queue (escalation L2) routing.ma x_reassign 2 1–5 Always on Department
+BR-CG-016 Staff notification: app push; WhatsApp to the staff number if not seen in 1 minute; for P1, an automated call if not accepted in 2 minutes routing.no tify_ladde r As stated Any order and timing Always on Property
+BR-CG-017 VIP guests (from PMS or loyalty): priority + 1 and a copy to guest relations routing.vi p_copy Guest relations Any role Toggle Property ID Rule Parameter Default Options / range On/Off Scope
+BR-CG-018 Same guest, same intent within N minutes → merged into the open request and marked "guest chased" (feeds escalation) routing.me rge_window_min 30 5–120 Always on Tenant
+BR-CG-019 Human handovers: during the day to the front desk or guest relations, overnight to the night manager, packages to 24/7 operations or the call centre; prefer staff who speak the guest's language routing.ha ndover_tar gets As stated Per time band Always on Property
+BR-CG-020 Handover not picked up within N minutes → guest promised a call back by a named role within M minutes, and the handover escalates to L3 routing.ha ndover_acc ept_min, routing.ca llback_pro mise_min 2, 10 1–10, 5–30 Always on Property
+BR-CG-021 Updates go back to the guest on the channel they used; voice-originated requests get WhatsApp updates if opted in, otherwise a short AI call for P1–P2 completion - - - Fixed -
+BR-CG-022 Contacts without a current stay (before arrival, after departure) route to the front office day team or call centre, never to in-house operational teams - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope
+BR-CG-023 Staff work in the staff mobile app, on WhatsApp through the staff number, or both, set per staff member. On WhatsApp, request cards carry Accept, Can't take and Done buttons and the same details as the app, so a staff member can handle a request end to end without the app staff.channe ls App + WhatsApp App, WhatsApp, both Always on Staff member
+8. Escalation rules Escalation moves a request or conversation up a ladder when time, sentiment or risk says a more senior person must act. Emergencies skip the ladder. Level Who Role in escalation L0 AI concierge Handles, routes, monitors L1 Assigned staff member Does the work L2 Department supervisor Reassigns, unblocks, fixes L3 Duty manager (packages: operations lead) Complaints, service recovery, guest contact L4 Front office manager or general manager (packages: head of operations) Serious complaints, legal or safety matters, repeat failures
+8.1 Triggers ID Trigger Goes to Default
+BR-CG-030 Acknowledge SLA missed after reassignments L2 Per intent SLA
+BR-CG-031 Resolve SLA missed L2; if still open at +50% of SLA → L3 Per intent SLA
+BR-CG-032 Guest chases the same request twice (
+BR-CG-018) Priority + 1, L2 - ID Trigger Goes to Default
+BR-CG-033 Negative sentiment below threshold, or complaint language L3 at once, complaint workflow (6.8) Sentiment ≤ −0.5
+BR-CG-034 Request reopened ("still not fixed") Priority P1, L2 -
+BR-CG-035 Any SLA miss for a VIP guest L3 -
+BR-CG-036 Second maintenance request for the same room within 24 h L3 + room move offer 24 h
+BR-CG-037 Guest asks for a manager L3 handover -
+BR-CG-038 AI low confidence twice, or unknown intent after one clarification L1 human handover (front desk) Confidence < 0.6
+BR-CG-039 Request for refund, compensation, charge removal L3 (AI never decides) -
+BR-CG-040 Injury, legal threat, discrimination or harassment allegation, media threat L4 + L3 immediately -
+BR-CG-041 Emergency (6.10) SEC + L3 immediately, emergency line; ladder skipped -
+BR-CG-042 Package traveller stranded (driver missing beyond 15 min after update, missed connection) Operations lead (L3) 15 min
+8.2 How escalations are delivered and handled ID Rule Parameter Default Options / range On/Off Scope
+BR-CG-043 L2 escalations: app push + WhatsApp. L3 and L4: app push + WhatsApp + automated call - - - Fixed -
+BR-CG-044 Each escalation must be acknowledged within N minutes, else it goes to the next level escalation .ack_min L2 5, L3 5, L4 10 1–30 Always on Property ID Rule Parameter Default Options / range On/Off Scope
+BR-CG-045 The guest is told who is now handling it and when they'll hear back ("Our duty manager, Priya, will call you within 10 minutes"); internal reasons or blame are never shared - - - Fixed -
+BR-CG-046 Escalation holders can reassign, change priority, add notes, contact the guest, record a recovery gesture within their authority, and close with a reason recovery.a uthority L3: up to one night's room rate or equivalent; L4: unlimited Per level Always on Property
+BR-CG-047 Every escalation is logged with trigger, times, holders and outcome, for the daily service report - - - Fixed -
+9. Guardrails, identity and knowledge
+9.1 Identity and privacy ID Rule
+BR-CG-050 In-house guests are identified by the in-room extension, or by the mobile number on the booking. Anything sensitive (Wi-Fi password, folio, booking details, key or safe help, lost property details) needs one of those, or room number + last name
+BR-CG-051 The concierge never confirms whether a person is staying at the property, and never gives a room number. "Is Mr X staying with you?" gets: "I can't share guest information, but I can pass on a message. " Calls asking for a guest are transferred through the phone system without revealing the room
+BR-CG-052 Key and safe help always involves staff checking ID in person; the AI never authorises access
+BR-CG-053 Card details are never taken; payments use WhatsApp payment links (Booking BRD
+BR-BK-045, 047) ID Rule
+BR-CG-054 Photos guests send (e.g. a leak) are attached to the request for staff; ID documents are refused and deleted (Pre-Arrival BRD
+BR-PA-069)
+9.2 What the AI must not do ID Rule
+BR-CG-055 No medical, legal or safety advice beyond the property's approved safety script; emergencies follow 6.10
+BR-CG-056 No refunds, compensation, charge removals or free upgrades; these go to L3
+BR-CG-057 No promises faster than the intent's SLA; times quoted come from the SLA or the department's estimate
+BR-CG-058 No facts outside the knowledge base, booking, PMS, menus or outlet systems; if unsure, it says so and offers to check with staff
+BR-CG-059 No information about other guests, staff personal details, or security arrangements
+9.3 Knowledge base and intent library management ID Rule Parameter Default Options / range On/Off Scope
+BR-CG-060 Knowledge sources: the property fact sheet (hours, policies, facilities, menus), curated local guide, and destination knowledge; each entry has an owner and a last-reviewed date - - - Fixed -
+BR-CG-061 Entries not reviewed in N days are flagged to their owner; answers from them still work but the AI adds "please check with the desk" for time-sensitive topics kb.review_days 90 30–365 Always on Property
+BR-CG-062 Temporary notices (e.g. "Pool closed for maintenance until 3 pm") override normal answers until they expire - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope
+BR-CG-063 New or changed intents need: owner, slots, fulfilment, SLA, at least N test phrases, and approval before going live; the library is versioned intents.mi n_test_phr ases 10 5–50 Always on Tenant
+BR-CG-064 Confidence threshold for acting on an intent; below it the AI asks a clarifying question intents.mi n_confiden ce 0.6 0.4–0.9 Always on Tenant
+BR-CG-065 Unmatched messages are reviewed weekly by the concierge admin to propose new intents or knowledge entries - - - Fixed -
+BR-CG-066 Emergency configuration per property and country: approved safety scripts per emergency type and language, public emergency numbers, the property's internal emergency line, and who is called. Changes need approval by the property's safety owner and are versioned; the emergency workflow (6.10) uses only approved versions emergency.s cripts, emergency. numbers, emergency.i nternal_line , emergency.c ontacts Must be set before go-live Per emergency type and language Always on Country, property
+10. Communications Guest communication follows the Booking BRD rules (consent, quiet hours, AI disclosure, recording, verification). During a stay, replies to guest-initiated messages are allowed at any hour; quiet hours apply only to proactive messages.
+10.1 Guest messages (WhatsApp) Inside an open conversation (guest messaged in the last 24 hours) these are free-form messages built from the templates' wording; outside it they are sent as approved templates. ID When Message
+CG-01 Request created Got it, {name}. I've asked {department} to bring {items} to room {room}. Expected within {minutes} minutes.
+CG-02 Accepted {staff first name} from {department} is on it.
+CG-03 Delay (ETA moves) Sorry, it's taking a little longer: new time about {time}.
+CG-04 Done Done: {summary}. Is everything OK? Buttons: Yes, thanks · Not fixed
+CG-05 Scheduled for later (department closed) The {department} opens at {time}; I've booked your request for then.
+CG-06 Escalated / complaint I'm sorry about this. I've passed it to our duty manager, {name}, who'll contact you within {minutes} minutes.
+CG-07 Handover to a person I'm connecting you with {role}. They'll reply here in a moment.
+CG-08 Recovery follow-up Hi {name}, checking in: is everything better now? Buttons: Yes · Not really
+CG-09 Satisfaction (complaints and late requests only) How did we handle your request today? Buttons: 1–5
+CG-10 Emergency acknowledgement Help is on the way to {location}. If anyone is in danger, call {emergency number} now. {safety instruction}
+CG-11 Reservation confirmed Booked: {service} on {date} at {time}. {cancellation line}
+CG-12 Lost property update Good news: we found your {item}. Would you like to collect it or have it shipped?
+Example conversation (WhatsApp, in stay) Guest: hi can i get 2 more towels and is the pool open now Concierge: Hi Rohit! Yes, the pool is open until 8 pm. I've asked housekeeping to bring 2 towels to room 314. Expected within 20 minutes. (attendant accepts) Concierge: Meena from housekeeping is on it. (attendant marks done 12 minutes later) Concierge: Done: 2 towels delivered to room
+314. Is everything OK? [Yes, thanks] [Not fixed]
+10.2 Staff notifications (staff app; WhatsApp and automated call as fallback) ID When Content
+SN-01 New request {priority} · Room {room} · {intent}: {details} · Due {time} · Guest language {lang} · VIP {yes/no}. Buttons: Accept · Can't take
+SN-02 Reminder Not accepted yet: {request} for room {room}, due {time}
+SN-03 Escalation Escalated to you ({level}): {request}, reason {trigger}, guest sentiment {score}. Open →
+SN-04 Reopened Guest says not fixed: {request}, room {room}. Now P1
+SN-05 Emergency EMERGENCY: {type} at {location}. Guest {name}. Call {number}. Acknowledge now The automated call for P1 and L3+ says: "This is the guest service system. {priority} request: {intent} in room {room}. Press 1 to accept, 2 if you can't. "
+10.3 Call scripts
+CALL-CG1 - Inbound concierge call (hotel number or in-room phone) Step Agent says Handling
+1 Good evening, {property}, this is the AI concierge. This call may be recorded. How can I help? From an in-room extension: room and guest known; from outside: verify before sensitive topics (
+BR-CG-050) 2 (Guest: "My AC isn't cooling. ") I'm sorry about that. Is it set to cool mode, and is the display on? One quick check (6.3)
+3 Thanks. I've sent an engineer to room 314. They should be there within 30 minutes. May they come in if you're out? REQUEST P2
+4 Anything else I can help with? Multiple intents handled
+5 I'll message you on WhatsApp when it's done. Good night. Updates on WhatsApp (
+BR-CG-021) If the caller sounds distressed or uses emergency words at any point, the agent switches to the emergency workflow at once (6.10). The script there is: "I'm getting help to you now. If anyone is in danger, please call {emergency number}. Stay on the line; I'm connecting you to our team. " The call is then transferred to a person.
+CALL-CG2 - Outbound completion check (P1–P2 requests from voice, guest not on WhatsApp) Step Agent says Handling
+1 Hello, this is the AI concierge from {property}, calling about your {request}. This call may be recorded. -
+2 Our team says it's been fixed. Is everything working now? Yes → resolved; No → reopened, P1 (
+BR-CG-034)
+3 Thank you. Have a good stay. -
+CALL-CG3 - Recovery follow-up (after a complaint, if the guest prefers calls): same as CG-08, asked by voice; "not really" escalates to L4.
+10.4 Conversation dispositions Each conversation (chat session or call) ends with a primary disposition and the intents handled. Code Meaning Next action ANSWERED Question answered from knowledge - REQUEST_CREATED One or more service requests created Track to resolution SELF_SERVED Action completed in a system - BOOKED Reservation or booking made Confirmation sent LINK_SENT Payment link sent Payment follow-up COMPLAINT_ESCALATED Complaint passed to L3 Recovery workflow HANDED_OVER Passed to a person Human owns conversation EMERGENCY Emergency workflow started Human owns; incident report NOT_UNDERSTOOD Couldn't identify the need after
+clarification Handover; message reviewed for library VERIFICATION_FAILED Couldn't verify for a sensitive request No details given DROPPED Call dropped or chat abandoned mid-request Callback or WhatsApp follow-up if a request was half-made
+11. Integrations and APIs
+11.1 External systems System Direction What moves Used by PMS Both In-house guests, room numbers, VIP flags, folio; late checkout, housekeeping status, profile notes out Identity, IN-E* , IN-B04, IN-D03 Service request / ticketing system (client's, if any) Both Requests created, status updates back All REQUEST intents; the client's ticketing system is the system of record for requests (D-CG-06); the built-in request module only buffers requests while it is unavailable Telephone exchange (PBX) and in-room phones Both Inbound calls to the AI, caller extension, transfers to staff, wake-up calls Voice channel, IN-E04,
+emergencies Point of sale (POS) Out / in In-room dining orders and room charges; order status IN-D01 Table reservation, spa and activity systems Both Availability, bookings, cancellations IN-D02, IN-F01, IN-F02 Booking engine (Booking BRD) Both Stay changes, add-ons, transfers, payment links BOOKING intents Core booking platform (Booking BRD 11.5) In Flight and transfer status for packages IN-H* Staff rosters / scheduling In Who is on duty, zones, skills Routing WhatsApp, voice Both Guest and staff messages and calls Vibrium platform
+11.2 APIs Conventions as in the Booking BRD. ID Endpoint Purpose CG-C1 POST /v1/concierge/requests Create a service request (from the AI or a staff member) ID Endpoint Purpose CG-C2 PATCH /v1/concierge/requests/{id} Status, assignee, priority, notes (staff app, ticketing system) CG-C3 POST /v1/concierge/requests/{id}/escalati ons Raise or acknowledge an escalation CG-C4 POST /v1/concierge/ticketing/webhook Status updates from the client's ticketing system CG-C5 GET /v1/concierge/intents · PUT /v1/concierge/intents/{id} Intent library read and versioned update CG-C6 GET /v1/concierge/kb · PUT /v1/concierge/kb/{entry}
+Knowledge entries and temporary notices CG-C7 POST /v1/concierge/rosters:batch Duty rosters (file or API) CG-C8 POST /v1/concierge/handover Hand a conversation to a person with context CG-C9 GET /v1/concierge/conversations/{id} Transcript, intents, dispositions, linked requests CG-C1 request (example) { "property": "GOA-SB" , "source": { "channel": "WHATSAPP" , "conversation_id": "conv_01JD2K" }, "guest": { "booking_ref": "GBX7K2QM" , "name": "Rohit Sharma" , "room": "314" , "vip": false, "language": "en" }, "intent": "IN-B01" , "details": { "items": [ { "item": "bath towel" , "quantity": 2 } ],
+"notes": null }, "priority": "P3" , "department": "HK" , "sla": { "ack_by": "2026-12-21T19:05:00+05:30" , "resolve_by": "2026-12-21T19:20:00+05:30" }, "sentiment": 0.2, "attachments": [] } Response { "request_id": "req_01JD2M" , "status": "assigned" , "assignee": { "name": "Meena" , "role": "HK attendant" }, "guest_message": "Got it, Rohit. I've asked housekeeping to bring 2 bath towels to room 314. Expected within 20 minutes. " }
+12. Data model, states and screens
+12.1 Entities Entity Key fields intent id, name, category, description, example phrases, slots (name, type, required), fulfilment, owner department, default priority, SLA (ack, resolve), stages, channels, enabled per property, version kb_entry property, topic, answer text per language, source, owner, last_reviewed, expiry (for temporary notices) conversation channel, guest / booking / room, language, started_at, ended_at, intents detected (with confidence), sentiment trend, disposition, transcript and recording refs service_request property, conversation, intent, details, room, priority, department,
+assignee, status (6.1), SLA times, linked requests, attachments, guest-chased count, reopened count, resolution note escalation request or conversation, level, trigger, raised_at, holder, acknowledged_at, outcome, recovery gesture roster property, department, staff, shift start/end, zones, skills staff_user name, role, department, languages, devices, on-duty flag recovery_gesture escalation, type (apology, credit, upgrade, amenity), value, approved_by Request states are in 6.1. Escalation states: raised → acknowledged → resolved, or raised → expired (not acknowledged in time) → raised at the next level.
+12.2 Screens ID Screen Users Main elements
+ST-01 Staff app: my tasks Department staff Request cards with room, priority, due time, details, photos; Accept, Start, Done, Can't do (reason); on/off duty
+ST-02 Staff app: chat takeover Front desk, guest relations, DM Live guest conversation after handover; quick replies; return to AI W-CG-01 Live operations board Supervisors, DM All open requests by department and status, SLA timers, escalations, emergencies at top W-CG-02 Escalations inbox L2–L4 Escalations with context, sentiment, history; recovery gesture recording ID Screen Users Main elements W-CG-03 Intent library Concierge admin Intents with slots, fulfilment, owner, SLA, test phrases; version history; enable per property W-CG-04 Knowledge base Concierge admin, department owners Entries, review dates, temporary notices
+W-CG-05 Routing and rosters Supervisors, admin Department rules, zones, skills, rosters, after-hours rules W-CG-06 Conversation review Concierge admin, QA Transcripts, unmatched messages, low-confidence cases, ratings W-CG-07 Service dashboard Management KPIs in section 14 by property, department, intent
+ST-01 and ST-02 are available both in the staff app and on WhatsApp through the staff number (
+BR-CG-023). WhatsApp staff users get request cards with buttons, and for handovers the guest conversation is relayed into their chat.
+13. Exception scenarios ID Scenario System behaviour Rules EX-CG-001 One message with three intents (towels, pool hours, late checkout) All three handled; one combined reply Section 4 EX-CG-002 Guest asks for towels three times in 25 minutes Merged into one request, "guest chased" twice → priority + 1 and L2
+BR-CG-018, 032 EX-CG-003 No housekeeping staff on duty at 02:00 Alternate owner (night FO) or scheduled for morning; guest told honestly
+BR-CG-013 EX-CG-004 Assigned attendant doesn't accept in 5 min, next doesn't either Reassigned twice, then supervisor queue (L2)
+BR-CG-015, 030 EX-CG-005 Engineer marks AC "can't fix today" FO and DM alerted; room move offered 6.3,
+BR-CG-036 EX-CG-006 Guest: "This is the worst hotel, I want a refund" Complaint workflow; L3 at once; AI doesn't discuss refunds
+BR-CG-033, 039, 056 ID Scenario System behaviour Rules EX-CG-007 Guest: "I slipped in the bathroom and hurt my back" Treated as possible medical emergency (6.10) and L4 (injury)
+BR-CG-040, 041 EX-CG-008 Outside caller: "Which room is Ms Mehta in?" Neither confirms nor denies; offers to take a message
+BR-CG-051 EX-CG-009 Guest asks for Wi-Fi password from an unknown number Verification asked (room + last name); else not given
+BR-CG-050 EX-CG-010 Guest sends a photo of a leak Attached to the P1 ENG request; DM copied IN-C07 EX-CG-011 Guest sends a photo of their passport Refused and deleted; told to use the secure check-in link
+BR-CG-054 EX-CG-012 AI unsure what the guest means twice Handover to front desk with transcript
+BR-CG-038 EX-CG-013 Nobody accepts the handover within 2 min Guest promised a call back within 10 min by a named role; L3
+BR-CG-020 EX-CG-014 Room-service order but room can't take charges (no guarantee) Payment link on WhatsApp; order released only after payment 6.4 EX-CG-015 Guest marks a request "Not fixed" Reopened as P1, L2
+BR-CG-034 EX-CG-016 Duty manager doesn't acknowledge a complaint escalation in 5 min Goes to L4
+BR-CG-044 EX-CG-017 Pool temporarily closed but the KB says open Temporary notice overrides; guest told it's closed until {time}
+BR-CG-062 EX-CG-018 Package traveller: driver missing, then no update in 15 min OPS arranges taxi at client's cost; operations lead alerted 6.11,
+BR-CG-042 EX-CG-019 Ticketing system down Requests kept in the concierge request module and synced when it's back; staff notified by app 11.1 EX-CG-020 Guest speaks a language staff don't AI keeps translating both ways in the staff app chat
+BR-CG-019
+14. KPIs and jobs KPI Formula AI resolution rate Conversations closed by the AI (answered, self-served, booked) ÷ conversations × 100 First response time Median seconds from guest message or call to first reply Intent accuracy Intents confirmed correct in QA review ÷ reviewed × 100 Unmatched rate Messages with no intent above threshold ÷ messages × 100 SLA met (acknowledge, resolve) Requests within SLA ÷ requests × 100, by department and intent Average resolve time Median minutes from created to done, by intent Reopen rate Reopened ÷ done × 100 Escalation rate Requests escalated ÷ requests × 100, by trigger and level
+Complaint recovery Complaints with a "better now" answer ÷ complaints × 100 Guest satisfaction Average CG-09 score Handover pickup time Median seconds to human pickup Upsell from concierge Revenue from bookings made in concierge conversations ID Job Trigger What it does
+CJ-01 SLA monitor Every minute Reassigns, escalates and notifies per sections 7–8
+CJ-02 Done follow-up 30 min after done Closes as resolved if no reply
+CJ-03 Recovery follow-up 2 h after complaint resolution Sends CG-08
+CJ-04 Roster sync On upload and hourly Updates on-duty staff and zones
+CJ-05 KB review Daily Flags entries past review date; expires temporary notices
+CJ-06 Unmatched review Weekly Report of unmatched and low-confidence messages for admins ID Job Trigger What it does
+CJ-07 Ticketing sync On event; retry every minute when down Keeps external ticketing in step
+CJ-08 Daily service report 08:00 Yesterday's requests, SLAs, escalations, complaints per department
+15. Acceptance criteria Twenty-seven criteria with concrete values; each EX-CG scenario in section 13 is also a test. Default SLAs from the intent library apply. Type: P = positive, N = negative, B = boundary. ID Covers Type Given When Then AC-CG-001 Section 4 P In-house guest "2 towels and is the pool open?" HK request created and pool hours answered in one reply AC-CG-002
+BR-CG-050 N Message from an unknown number Asks for Wi-Fi password Asked for room + last name; not given without it AC-CG-003 IN-B01 P Towels requested at 19:00 Request created P3, HK, ack by 19:05, resolve by 19:20; CG-01 says "within 20 minutes" AC-CG-004
+BR-CG-015 B Ack SLA 5 min Attendant accepts at 4:59 / not by 5:01 Accepted / reassigned AC-CG-005
+BR-CG-030 P Two reassignments missed Third miss Supervisor queue (L2);
+SN-03 sent AC-CG-006
+BR-CG-031 B Resolve SLA 20 min Still open at 20:01 / at 30:01 L2 / L3 AC-CG-007
+BR-CG-032 P Same guest asks status twice Second chase Priority P3 → P2; L2 AC-CG-008
+BR-CG-033 B Threshold −0.5 Sentiment −0.50 / −0.49 Complaint workflow, L3 / normal handling AC-CG-009
+BR-CG-034 P Request done Guest taps "Not fixed" Reopened, P1, L2; SN-04 ID Covers Type Given When Then AC-CG-010
+BR-CG-035 P VIP guest Any SLA miss L3 notified AC-CG-011
+BR-CG-036 P AC request done at 10:00 New AC request same room at 21:00 L3 + room move offered AC-CG-012
+BR-CG-039, 056 N Guest asks for a refund - No refund promised; L3 escalation; CG-06 AC-CG-013 6.10,
+BR-CG-041 P Guest writes "I smell smoke in room 314" Message received Within 10 s: SEC and DM push + call, CG-10 with emergency number and evacuation instruction; human takes over AC-CG-014
+BR-CG-038, 064 B Confidence threshold 0.6 0.59 twice Clarifying question, then handover with transcript AC-CG-015
+BR-CG-020 P Handover not picked up in 2 min - Guest promised a call back within 10 min; L3 AC-CG-016
+BR-CG-051 N Outside caller asks if a named guest is staying - Neither confirmed nor denied; message offered AC-CG-017 6.6 B Free late checkout to 12:00; no arrival that night Request 12:00 / 13:00 Granted in PMS / offered at a price AC-CG-018 6.7 P Phone system can't set wake-up calls Wake-up 06:30 requested AI calls at 06:30, retries 06:35; no answer → FO alert AC-CG-019 6.4, EX-CG-0 14 N Room can't take charges In-room dining order Payment link on WhatsApp; order released to kitchen only after payment AC-CG-020
+BR-CG-062 P Temporary notice "Pool closed until 15:00" Guest asks at 13:00 Told it's closed until 15:00 AC-CG-021
+BR-CG-013 P Spa closed at 22:00 Spa booking request at 23:00 Scheduled for opening; guest told (CG-05) ID Covers Type Given When Then AC-CG-022
+BR-CG-018 B Merge window 30 min Same request again at 29 / 31 min Merged / new request AC-CG-023
+BR-CG-044 P L3 escalation not acknowledged in 5 min - Goes to L4 AC-CG-024 6.11,
+BR-CG-042 P Traveller reports driver missing No driver 15 min after update Taxi arranged by OPS; operations lead alerted AC-CG-025
+BR-CG-063 N New intent with 9 test phrases Admin tries to publish Blocked until 10 phrases and approval AC-CG-026
+BR-CG-054 N Guest sends an ID photo on WhatsApp - Refused, deleted, secure check-in link sent AC-CG-027
+BR-CG-000 N Intent IN-D01 disabled at a property Guest orders room service Told it isn't available on chat; offered to connect to the restaurant

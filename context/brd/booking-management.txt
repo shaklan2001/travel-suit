@@ -1,0 +1,380 @@
+Travel & Hospitality Suite - BRD: Booking Management
+1. Overview and scope In scope
+• Products: hotel stays at the client's own properties (own inventory) and packages built from components (own or partner hotel, flights, transfers, activities, insurance, other services) supplied by third parties.
+• Channels: AI voice agent (inbound and outbound), WhatsApp booking, and a console for call-centre and front-desk staff.
+• Booking journey: enquiry → availability and price → quote and hold → guest details → payment or guarantee → confirmation → pre-arrival → stay or travel → post-stay.
+• Modifications: dates, rooms, occupancy, guest names, add-ons, package components, with repricing and fees.
+• Cancellations: policy-based penalties, no-shows, partial cancellations, refunds and credit vouchers.
+• Communications: WhatsApp messages and AI calls for every stage, with scripts and recorded dispositions.
+• Global operation: multiple currencies, languages, time zones and country tax rules.
+• Trigger-based concierge outreach: after a trip is booked in a partner's or the client's core system (for example an airline ticket), the system receives a trigger with the trip context. It decides voice or messaging, and the AI agent calls as a travel concierge to offer airport transfers, hotels and sightseeing, answers destination questions, and books what the traveller chooses (section 5.1).
+• Messaging channels: WhatsApp first, with email and SMS for outreach, confirmations and fallback.
+• Post-interaction processing: AI call summary, two-level dispositions, extracted details and a webhook back to the core system (sections 10.6, 11.3).
+• Deployment: in the client's own AWS account (on-prem model) or in Vibrium's cloud (section 11.4). Out of scope
+• Running the hotel: housekeeping, check-in desk operations, folio and billing at checkout. These stay in the property management system (PMS), which this system integrates with.
+• Revenue management (setting optimal prices); rates come from the client's rate setup or revenue system.
+• Supplier contracting; supplier products and prices come through integrations or uploads.
+• Website or app booking engine (the channel can be added later on the same booking APIs).
+• Loyalty programme management (points can be shown if a loyalty system is integrated). Platform reuse Capability Already on the Vibrium platform Used here for AI voice agent with multilingual handling Yes Inbound booking, outbound confirmation, reminders, changes, cancellations WhatsApp templates, quick replies, session messaging Yes Booking over WhatsApp and all guest notifications Outbound campaign engine Yes Pre-arrival, payment and feedback call campaigns Multi-tenant model, role-based console, logs Yes One tenant per client; staff console Scheduler and ingestion (file and API) Yes Rates, inventory and supplier feeds; timed jobs
+•
+BR-BK-000 The module is enabled per tenant and per property or product line (booking.enabled). A property can go live on voice and WhatsApp before others.
+2. Research summary How hotel booking works
+• Inventory is held per room type per night in the PMS or channel manager and shared across channels (direct, OTAs, travel agents). Selling the same room twice is prevented by real-time inventory checks; some hotels deliberately overbook a few rooms to offset expected no-shows.
+• Rate plans sit on top of room types: a flexible rate (free cancellation until a deadline), a non-refundable rate (cheaper, paid upfront), and plans with meals (room only, breakfast, half board, full board, all-inclusive). Rates vary by date, length of stay, occupancy and channel.
+• Restrictions shape what can be sold: minimum or maximum length of stay, closed to arrival or departure on certain dates, and stop-sell.
+• Guarantee: a booking is held with a card guarantee, a deposit, or full prepayment, depending on rate plan and season.
+• Cancellation: free until a deadline (often 24–72 hours before arrival, longer in peak season), then a penalty of one night or a percentage; no-shows typically pay one night or the full stay.
+• Taxes and fees differ by country and city: VAT or GST, city or tourism tax per person per night, resort fees. Some are included in the price, some added. How package booking works
+• A package bundles components from different suppliers, each with its own availability, price, booking confirmation and cancellation policy. The package's policy must respect the strictest component: a non-refundable flight makes that part of the package non-refundable whatever the hotel allows.
+• Prices are usually shown as one package price (net supplier costs plus margin), sometimes with a breakdown.
+• Supplier confirmation can be instant (API) or delayed (request and confirm by email within hours), so the system must handle "on request" components.
+• Changes to one component often force changes to another (a flight date change moves the hotel nights and the transfer). In many markets, a large share of hotel and package bookings, and most modifications and cancellations, still come by phone, and WhatsApp is the default way guests message a business. Call centres face peaks (seasonal sales, disruptions) where calls go unanswered and bookings are lost. An AI voice agent and WhatsApp booking flow that can quote, hold, take payment by link and confirm, around the clock and in the guest's language, addresses that directly. Pain points this BRD addresses
+Pain today Response Missed calls and slow WhatsApp replies lose bookings AI voice agent and WhatsApp flow answer instantly, 24/7, in the guest's language Agents quote wrong prices or policies One pricing and policy engine for every channel; quotes stored with the rules used Rooms oversold or held indefinitely Real-time PMS inventory checks; quotes held for a fixed time, then released Package cancellation penalties miscalculated Policy computed per component and aggregated, with a worked breakdown shown to the guest Guests forget payment deadlines or arrival details Automatic WhatsApp and AI-call reminders tied to
+each booking's dates Card details read out over the phone Payment links only; card data never passes through the agent or chat Changes handled inconsistently by staff Modification rules with automatic repricing and fees; overrides audited
+3. Personas and channels Persona Goal Surface Guest (leisure) Find a stay or package at a fair price, book quickly, change plans without friction AI voice agent, WhatsApp Guest (corporate / repeat) Book fast with known preferences, invoices in order AI voice agent, WhatsApp, call centre Persona Goal Surface Travel agent (B2B) Book on behalf of clients at agent rates Call centre, WhatsApp Call-centre agent Handle complex bookings and escalations from the AI agent Staff console Front-desk staff Take walk-in and phone bookings, handle same-day changes Staff console Reservations manager Configure rates, policies and rules; approve
+exceptions Staff console Package / operations team Manage suppliers, confirm on-request components, handle disruptions Staff console Finance Reconcile payments, refunds and supplier payables Staff console, reports Channel capabilities Capability AI voice agent WhatsApp Staff console Availability and price ✓ ✓ ✓ Quote and hold ✓ ✓ ✓ Take guest details ✓ ✓ (form or chat) ✓ Payment Payment link on WhatsApp; confirmed only after payment Payment link Payment link on WhatsApp (walk-in guests may pay at the gateway terminal); confirmed only after payment Confirm hotel booking ✓ ✓ ✓ Confirm package ✓ for instant components;
+on-request components handed to operations Same as voice ✓ Modify ✓ within rules; outside rules → staff ✓ within rules; outside rules → staff ✓, with overrides Capability AI voice agent WhatsApp Staff console Cancel ✓ with penalty read back and consent ✓ with penalty shown and consent ✓, with overrides Group bookings (over N rooms) Enquiry only → staff Enquiry only → staff ✓ •
+BR-BK-001 The AI agent and WhatsApp flow hand over to a human (call-centre agent) when the guest asks, when a rule needs an override, when a group size or value threshold is exceeded, or after two failed attempts to understand the guest. The full conversation and any quote travel with the handover.
+4. Domain model and booking states One booking can hold a hotel stay, a package, or both. Every price, tax and policy is stored on the booking at the moment it is quoted, so later changes to rates or policies never change what the guest agreed to.
+4.1 Entities Entity Key fields Notes property code, name, country, city, time zone, currency, PMS link, check-in/check-out times, languages Own hotels and partner hotels room_type property_id, code, name, max adults, max children, max occupancy, bed types — rate_plan property_id, code, name, meal plan, cancellation policy id, guarantee type, channels, min/max LOS, valid dates Flexible, non-refundable, packages-only, agent rates inventory room_type_id, date, total, sold, held, overbook_allowance, stop_sell Mirrored from PMS; PMS is master restriction rate_plan_id or room_type_id, date, min_los, max_los, closed_to_arrival, closed_to_departure
+— supplier code, type (airline / GDS, transfer, activity, partner hotel, insurance), connection (API, email, portal), currency, payment terms — package_product code, name, destination, duration, components (template), pricing rule, margin, policy rule, valid dates Bookable template Entity Key fields Notes component type, supplier, product reference, date/time, pax, net price, sell price, policy snapshot, confirmation mode (instant / on request) One line inside a package booking quote channel, guest contact, items, price breakdown, taxes, policies snapshot, currency, expires_at, held inventory refs
+Converts into a booking booking reference, channel, source (guest / agent / staff), lead guest, status, currency, totals, payment status, version Header booking_item booking_id, type (stay or component), property or supplier, dates, occupancy, rate plan, price, taxes, policy snapshot, supplier confirmation no., status Unit of modification and cancellation guest name, phone, email, nationality, language, document details (where needed), preferences, consents Per booking: lead guest + travellers payment booking_id, type (deposit, balance, full, fee, refund), amount, currency, method, gateway reference,
+status, link, due_at Card data never stored here (PCI) policy type (cancellation, modification, no-show, guarantee), rules (tiers, deadlines, fees), applies to (rate plan, supplier, package) Versioned tax_rule country, region/city, type (VAT/GST, city tax, service charge, resort fee), basis (% of price, per person per night, per room per night), included or added Effective-dated booking_change booking_id, version from → to, change type, price difference, fee, actor, channel, reason Audit of every modification and cancellation comm_log booking_id, message or call id, channel, template or script, status, disposition
+Section 10
+4.2 Booking states State Meaning quoted Price and availability given; nothing held held Inventory and price held until expiry (
+BR-BK-030) State Meaning pending_payment Guest details taken; waiting for deposit, guarantee or payment on_request Paid or guaranteed; one or more package components waiting for supplier confirmation confirmed Payment received (deposit or full amount) and all items confirmed. No booking is confirmed without payment in_stay Checked in (hotel) or travel started (package) completed Stay or travel finished cancelled Fully cancelled; penalties and refunds computed partially_cancelled Some items cancelled, others live no_show Guest didn't arrive; no-show penalty applied expired Hold or payment deadline passed without payment; inventory
+released Every modification creates a new booking version; the previous version and the price difference are kept in booking_change. Transitions not shown are rejected.
+5. Booking journey The journey is the same on every channel; what differs is how each step is carried out. ￼ ￼ Step AI voice agent WhatsApp Staff console
+1. Enquiry Inbound call answered instantly; caller recognised by phone number if a known guest Guest messages the business number; recognised by number Agent opens a new booking or finds the guest
+2. Need Asks destination or property, dates (or nights), adults, children with ages, rooms, budget, purpose Same, as short questions with quick replies and date picker Form
+3. Search Real-time PMS and supplier search Same Same, with all options visible
+4. Options Reads up to 3 options: name, room or package, meal plan, total price in guest's currency, cancellation in one sentence Sends 1–3 option cards with photo, price, inclusions, policy line and "Choose" buttons Full list with filters
+5. Hold "I've held this for you for 30 minutes at this price" Same, with expiry time Hold with chosen expiry
+6. Details Collects names spelled back, phone, email, special requests Short form (WhatsApp Flow) or chat Form
+7. Payment Sends payment link by WhatsApp (and SMS/email), stays on the line or calls back when paid Payment link in chat Payment link, or gateway terminal at the front desk
+8. Book Automatic once paid Same Same
+9. Confirmation Reads booking reference; WhatsApp + email follow WhatsApp confirmation + voucher PDF; email Same, printed if at the desk 10–12 Outbound AI calls and WhatsApp per section 10 WhatsApp per section 10 Staff see the timeline
+5.1 Journey B: trigger-based concierge outreach The second way bookings start. Instead of the guest calling in, the client's core system (for example the airline's booking system) sends a trigger when a trip is booked. The AI agent then reaches out as a travel concierge, positioned as optional help, not as a sales call, and books whatever the traveller picks through the same engine as Journey A (sections 6–9). Conversation stages and their intent
+# Stage What the agent does Intent
+1 Opening and introduction Greets, names the brand, says it is an AI assistant where required (
+BR-BK-118), confirms it is speaking with the traveller Transparency and trust; lower abandonment
+2 Trip context confirmation Mentions the route and dates; asks if it's a good time; says it will be short Relevance; respect for time
+3 Concierge positioning Offers help with airport transfers, hotels and sightseeing; makes clear it's optional Assistance, not promotion
+4 Interest discovery One short question about what would help; handles "no" or "later" gracefully Route by explicit intent
+5 Destination and preferences Confirms the destination from the trip; offers nearby places from the catalogue; light probing Personalise without friction
+6 Offer explanation Explains 1–3 curated options in terms of value and comfort, not an exhaustive list Clarity, simplicity
+7 Selection Guides choice of duration or type; confirms it back Move to a decision naturally
+8 Review and concierge help Walks through inclusions; sends the same details on WhatsApp at once; answers destination questions Show real concierge value
+9 Customer confirmation Asks for explicit confirmation after the WhatsApp review, including the total price Informed consent before payment
+10 Payment Sends a secure payment link on WhatsApp; payment can be done later; no card details on the call Security, low effort
+11 Confirmation and closure Confirmation on WhatsApp after payment; polite brand close; invites future help Positive ending Rules ￼ ID Rule Parameter Default Options / range On/Off Scope
+BR-B
+K-110 The core system sends a trigger (BK-C11) with traveller, contact, language and trip segments. Triggers are idempotent on booking id + campaign; an accepted trigger returns a contact id — — — Fixed —
+BR-B
+K-111 Eligibility (applied in addition to any rules the core system applies): first leg departs at least N hours and at most M days ahead; traveller not already contacted for this trip; destination covered by the offer catalogue; not opted out concierge. min_hours_before, concierge. max_days_b efore 48, 60 6–168, 1–365 Always on Campaign
+BR-B
+K-112 Promotional outreach needs marketing consent, and numbers are checked against national do-not-call registries where they apply (e.g. India NCPR, US National DNC, UK TPS). Blocked numbers get messaging only if consented, else nothing concierge. dnc_regist ries Per country Per country list Always on Country
+BR-B
+K-113 Channel decision per traveller: voice when the number is reachable, the language is supported, calling consent exists and the trip is far enough away; otherwise WhatsApp (if concierge. channel_or der, concierge. channel_we ights Voice → WhatsApp → email → SMS Any order; weights 0–1 Always on Campaign ID Rule Parameter Default Options / range On/Off Scope opted in), then email, then SMS. Inputs and weights (past answer rate, preferred channel, time to departure, language) are configurable; the chosen channel and reason are logged
+BR-B
+K-114 First attempt within N hours of the trigger, inside calling hours in the traveller's time zone concierge. first_atte mpt_h 24 1–72 Always on Campaign
+BR-B
+K-115 Voice attempts: up to N over M days; after that the offer goes by the next channel concierge. voice_atte mpts, concierge. voice_atte mpt_days 3, 2 1–5, 1–7 Always on Campaign
+BR-B
+K-116 Offers are derived from the trip: destination = arrival city of the onward segment; dates = arrival to return departure; party size from the trip. Nearby destinations come from the catalogue within X km. At most 3 options concierge. nearby_km 150 0–500 Always on Campaign
+BR-B
+K-117 The call explains value first, but the total price is always on the WhatsApp card and read out at the confirmation step, before the payment link — — — Fixed —
+BR-B
+K-118 AI disclosure: the agent says it is an AI assistant in the opening call.ai_di sclosure On On, Off (only where permitted) Always on Country ID Rule Parameter Default Options / range On/Off Scope wherever law requires it or the client chooses; default on
+BR-B
+K-119 Destination questions (attraction timings, best time to visit, planning tips) are answered only from the curated destination knowledge base, which carries a last-reviewed date. Outside it, the agent says it isn't sure and offers to share verified information on WhatsApp. Visa, health and legal questions get a pointer to official sources only concierge. kb_max_age_days 90 30–365 Always on Tenant
+BR-B
+K-120 The WhatsApp offer card is sent within 5 seconds of the agent saying so. If it isn't delivered, a link goes by SMS or email and the agent tells the traveller — — — Fixed —
+BR-B
+K-121 After two unsuccessful attempts to understand the traveller's need, or a clear "not interested" , the agent closes politely; no further outreach for this trip unless the traveller asked for it concierge. recontact_after_decl ine Off On, Off Toggle Campaign
+BR-B
+K-122 "Interested but reviewing": follow-up at the traveller's preferred date and time, or after — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope 24 hours by WhatsApp if none was given
+BR-B
+K-123 Bookings made on concierge calls use Journey A's engine and policies (quote, hold, payment link, confirmation, modification, cancellation) — — — Fixed —
+6. Configurable rules: availability, pricing, quotes and holds Sections 6 to 10 use rule tables. Parameter is the configuration key; On/Off is Toggle (can be switched off), Always on (values tunable) or Fixed (system rule). Scope is the most specific level a value can be set at (tenant → brand → country → property or package → rate plan or supplier);6.1 Availability ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-010 The PMS (or channel manager) is the master for own-hotel inventory. Searches may use a cache up to N seconds old; the booking step always re-checks live availabili ty.cache_s 60 0–600 Always on Property
+BR-BK-011 Overbooking allowance per room type and date; only staff can sell into it, never the AI agent or WhatsApp inventory. overbook_a llowance 0 0–10 rooms Toggle Property, room type
+BR-BK-012 Restrictions (min/max length of stay, closed to arrival or departure, stop-sell) are enforced on every channel; a reservations manager can override with a reason — — — Fixed —
+BR-BK-013 Occupancy limits per room type, and child age bands that set child pricing occupancy. child_band s 0–5 free, 6–11 child Up to 4 bands Always on Property ID Rule Parameter Default Options / range On/Off Scope rate, 12+ adult
+BR-BK-014 Options offered: up to N from search, ordered by match to stated preferences, then price; the AI agent reads at most 3 search.max_options 3 1–10 Always on Tenant
+BR-BK-015 When nothing fits, alternatives: dates ± N days, other room types, sister properties within X km search.alt_days, search.alt_radius_km 2, 25 0–7, 0–200 Toggle Tenant
+BR-BK-016 A package is available only if every component is available; components that are "on request" with their supplier are allowed if enabled and are marked in the quote package.al low_on_req uest On On, Off Toggle Package
+BR-BK-017 Group requests above N rooms (or N travellers on a package) go to staff as an enquiry group.thre shold_room s, group.thre shold_pax 9, 20 2–50, 5–100 Always on Property, package
+6.2 Pricing ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-020 Stay price = Σ nightly rates for the rate plan, room type, date and occupancy + extra-person charges − length-of-stay discounts + taxes and fees — — — Fixed —
+BR-BK-021 Which rates each audience sees: AI agent and WhatsApp show public and member rates (member rates only to recognised loyalty guests); rates.audi ence_map As stated Per rate plan Always on Rate plan ID Rule Parameter Default Options / range On/Off Scope travel agents get agent rates; staff can apply promo codes
+BR-BK-022 Package price = Σ component net cost × (1 + margin %), or a fixed package price; rounded to the currency's step package.pr icing_mode , package.ma rgin_pct, price.roun ding Cost-plu s, 15%, nearest whole unit Cost-plus, fixed; 0–60%; whole unit, .99, nearest 10 Always on Package
+BR-BK-023 Currency: prices shown in the guest's chosen currency; charged in the property's or package's currency, or in the guest's currency if multi-currency charging is on. The FX rate (provider rate + markup) is locked at quote fx.markup_pct, fx.refresh_h, charge.mul ti_currenc y 2%, 6, Off 0–5%, 1–24, On/Off Always on Tenant
+BR-BK-024 Taxes and fees come from tax rules by country and city. Every quote shows the total payable including all mandatory taxes and fees; markets that display tax-exclusive prices still show the total before the guest commits tax.displa y_mode Per country Inclusive, exclusive-wi th-total Always on Country
+BR-BK-025 Promotions (early bird, last minute, length of stay): only the single best one applies unless marked stackable promo.stac king Off On, Off Toggle Rate plan
+BR-BK-026 Any price the AI agent speaks or WhatsApp shows is read from the stored quote; nothing is computed in conversation — — — Fixed —
+6.3 Quotes and holds ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-030 Hold duration by channel; a hold reserves inventory and price, and expiry releases both hold.minut es Voice 30, WhatsApp 30, staff 1,440 5–4,320 Always on Tenant, channel
+BR-BK-031 At most N active holds per guest phone number hold.max_p er_guest 3 1–10 Always on Tenant
+BR-BK-032 A quote without a hold keeps its price for N minutes, then must be re-priced quote.pric e_valid_mi n 15 5–120 Always on Tenant
+BR-BK-033 Package components that can't be held (often flights) are re-priced at booking. If the total rises by more than X% or Y in booking currency, the guest must accept the new price before booking package.re price_tole rance_pct, package.re price_tole rance_abs 2%, 50 0–10%, 0–500 Always on Package
+BR-BK-034 Every quote stores the rate plan, prices per night and component, taxes, FX rate and policies used, so a booking can always be explained — — — Fixed — Pricing example. Deluxe sea-view, flexible rate, 3 nights at INR 9,000, 9,000 and 11,000 (Saturday). Extra child (age 8, child band) INR 1,500 per night. Room total = 29,000 + 4,500 = INR 33,500. GST at 18% on room tariff of this band = INR 6,030. Total payable INR 39,530. Shown to a UK guest at a locked rate of 1 GBP = 103.80 INR (provider rate 105.88 INR, less the 2% markup in the guest's disfavour) as 39,530 ÷ 103.80 = about £381.
+7. Configurable rules: payment, guarantee and confirmation A booking is confirmed only when payment is received and every item is confirmed by the PMS or supplier. Card details never pass through the AI agent, WhatsApp or a staff member's notes.
+7.1 Guarantee and payment ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-040 Guarantee type per rate plan guarantee. type Flexible: deposit; non-refunda ble: full prepayment Deposit % or full prepayment for all inbound bookings (
+BR-BK-047) ; pay at hotel or card guarantee only for B2B agent bookings made by staff, if enabled Always on Rate plan, package
+BR-BK-041 Deposit and balance schedule: deposit % at booking; balance N days before arrival or departure, or at the hotel payment.de posit_pct, payment.ba lance_days_before, payment.ba lance_at_h otel Hotel 30%, 14 days, Off; package 25%, 30 days 0–100%; 0–90 days; On/Off Always on Rate plan, package
+BR-BK-042 Package deposit is the higher of the package deposit and what suppliers require at booking (for example, many flights must be paid in full at ticketing) — — — Fixed —
+BR-BK-043 A booking made inside the balance window pays the full amount at booking — — — Fixed —
+BR-BK-044 Payment links are single-use, for a fixed amount and currency, paylink.me thods Per country Gateway-su pported list Always on Country ID Rule Parameter Default Options / range On/Off Scope expire with the hold (or the balance deadline), and are sent to the guest on WhatsApp (copy by email); SMS only if the guest has no WhatsApp. Methods offered depend on country (cards, UPI, wallets, bank transfer) via the gateway
+BR-BK-045 PCI DSS: card numbers are never spoken to or typed into the AI agent, WhatsApp chat or staff free text. Staff take cards only through the gateway's terminal or link. A card number detected in a transcript or chat is redacted before storage — — — Fixed —
+BR-BK-046 Unpaid balance by the deadline + grace days: booking auto-cancelled with the cancellation policy applied to the deposit, after the reminders in section 10 payment.au to_cancel_unpaid, payment.ba lance_grac e_days On, 2 On/Off, 0–7 Toggle Rate plan, package
+BR-BK-047 Inbound bookings (AI voice agent, WhatsApp, call centre, front desk): the payment link is sent to the guest on WhatsApp, and the booking is confirmed only after the payment due at booking (deposit or full amount) is received and confirmed by the payment gateway. Until then it stays pending_payment and the guest is told it is not yet — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope confirmed. If the hold expires unpaid, the booking expires and inventory is released. No pay-at-hotel or unpaid guarantee for inbound bookings
+7.2 Confirmation ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-050 After payment is received, the stay is created in the PMS and the PMS confirmation number stored. If the PMS call fails: retry N times, then alert staff. The guest is told "confirmation in progress" , never "confirmed" , until the PMS confirms pms.retry_count 3 1–10 Always on Property
+BR-BK-051 Package components are booked with each supplier: instantly by API, or on request by email or portal. On-request components must be confirmed within N hours; a decline triggers an offer of alternatives or cancellation of that component with a full refund for it supplier.o n_request_sla_h 24 1–72 Always on Supplier
+BR-BK-052 While any component is on request, the guest gets "booking received" listing confirmed and pending items; the full confirmation is sent only when everything is confirmed — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-053 One booking reference per booking (brand prefix + 6 characters, no ambiguous letters like O/0, I/1); PMS and supplier references stored per item booking.re f_prefix Brand code 2–4 letters Always on Brand
+BR-BK-054 Voucher PDF with all items, policies and contacts; e-ticket numbers added when flights are ticketed — — — Fixed —
+BR-BK-055 Traveller documents needed for packages (for example passport details for international flights) are collected only through a secure form link before the supplier's ticketing deadline, never read out on a call or typed in chat documents. deadline_d ays_before Per supplier; default 7 1–60 Always on Supplier
+BR-BK-056 Names on flights must match travel documents: the AI agent spells each name back letter by letter and the guest confirms before ticketing — — — Fixed — Payment example. Booking from section 5 (total INR 39,530, flexible rate, booked 2 Nov for 20 Dec arrival): deposit 30% = INR 11,859 at booking; balance INR 27,671 due 6 Dec (14 days before arrival). If the same booking were made on 10 Dec (inside the 14-day window), the full INR 39,530 would be due at booking.
+8. Modification rules A modification changes a confirmed booking without cancelling it: dates, length of stay, room type, occupancy, rate plan, guest names, add-ons, or package components. Every modification is re-priced, shown to the guest with any fee, and applied only after the guest agrees.
+8.1 Types of change Change Hotel stay Package Dates (same length) Re-price the new nights Re-quote all date-dependent components (flights, hotel nights, transfers, activities) Change Hotel stay Package Extend stay Price the added nights at current rates Add hotel nights; transfers and flights re-quoted if they move Shorten stay Removed nights follow the cancellation policy if past the free deadline Same for hotel; supplier rules for others Room type or rate plan Re-price whole stay on the new room or plan Same for the hotel component Occupancy (add or remove guests, child ages) Re-price; check room capacity Add or remove travellers on every
+component Guest names Free on hotel until arrival Flights: only per airline rules (
+BR-BK-066) Add-ons (meals, transfer, early check-in, extra bed) Priced from the add-on list Same Component swap — Replace a component (e.g. another activity); supplier rules for the old one
+8.2 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-060 Re-pricing: only changed parts are re-priced at current rates; unchanged nights and components keep their original price modify.rep rice_mode Changed parts only Changed parts only, full re-price Always on Tenant
+BR-BK-061 Non-refundable rate plans allow only the listed changes modify.non ref_allowe d Names and add-ons only None; names and add-ons; dates with fee Always on Rate plan
+BR-BK-062 Any change that removes nights or components after their free-cancellation deadline is charged as a — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope cancellation of those nights or components (section 9)
+BR-BK-063 Modification fee per change, before and after the free-cancellation deadline modify.fee_before, modify.fee_after Hotel 0 / 0; package 25 / 25 (booking currency) 0–500 Toggle Rate plan, package
+BR-BK-064 Supplier change fees and fare differences on package components are passed through at cost, plus an optional service fee modify.sup plier_serv ice_fee 15 0–200 Toggle Package
+BR-BK-065 Changing package dates re-quotes every date-dependent component together; the guest sees one combined difference — — — Fixed —
+BR-BK-066 Names on ticketed flights can't be changed; small spelling corrections (up to N characters) go to operations to request from the airline modify.fli ght_name_c orrection_chars 3 0–5 Always on Supplier
+BR-BK-067 The AI agent and WhatsApp apply changes automatically when within rules. These go to staff: overrides, fee waivers, selling into overbooking, price increases above X%, same-day (arrival-day) changes, and bookings with more than N changes already modify.aut o_max_incr ease_pct, modify.aut o_max_chan ges 50%, 5 0–200%, 1–20 Always on Tenant
+BR-BK-068 The guest must agree to the price difference and fee before the change is applied: a spoken "yes" after read-back on a call, a button on — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope WhatsApp. The consent is recorded
+BR-BK-069 An increase is collected now by payment link if the booking is fully paid, otherwise added to the balance. A decrease is refunded or kept as credit per the cancellation policy of the removed part modify.col lect_mode As stated Always now; as stated Always on Rate plan
+BR-BK-070 Every change creates a new booking version, updates the PMS and suppliers, and re-sends confirmation and voucher — — — Fixed —
+8.3 Worked examples
+Example 1 — extend before the deadline. Booking 20–23 Dec (section 6 example, room total INR 33,500, total INR 39,530). On 5 Dec the guest adds 23 Dec night: INR 11,000 + child INR 1,500 = INR 12,500. New room total INR 46,000; GST 18% = INR 8,280; new total INR 54,280. Difference INR 14,750, no fee. The deposit already paid (INR 11,859) stays; the new balance is INR 42,421, due 6 Dec.
+Example 2 — shorten after the deadline. Free cancellation until 3 days before arrival (17 Dec, 14:00 property time). On 19 Dec the guest drops the last night (22 Dec). The night is past the deadline, so per the policy the removed night is charged: no reduction, and the guest is told so before agreeing.
+Example 3 — package date change. Package with flights, 4 hotel nights and airport transfers, booked in EUR. Guest moves the trip one day later, 20 days before departure. Airline change fee €50 + fare difference €80; supplier service fee €15; hotel nights re-priced +€30; transfers unchanged; package modification fee €25. The guest is shown: €200 to pay (50 + 80 + 15 + 30 + 25), agrees on WhatsApp, pays by link, and receives the new voucher and e-tickets.
+9. Cancellation and refund rules Every booking item carries the cancellation policy it was sold with (snapshot at quote,
+BR-BK-034). Cancelling computes the penalty item by item, shows the guest the penalty and refund before they agree, and refunds the rest.
+9.1 Policy model A policy is a list of tiers, each saying what is charged if the guest cancels at least a certain time before arrival (hotel) or departure (package): Penalty type Meaning None Free cancellation Nights First N nights, including taxes Percentage % of the item's total, including taxes Fixed A fixed amount in the booking currency Full 100% (non-refundable) Deadlines are in the property's local time (packages: departure city's local time), measured from the check-in time or a fixed cut-off hour, and are shown to the guest in their own time zone as well. Default policies (configurable)
+Policy Tiers Hotel flexible Free until 3 days before arrival, 14:00 property time; after that, first night Hotel flexible, peak season Free until 14 days before; 14 to 3 days before, 50%; within 3 days, 100% Hotel non-refundable 100% from booking Hotel no-show First night; remaining nights released and refunded Package (company tier) 60+ days before departure: 10%; 30–59 days: 25%; 15–29 days: 50%; under 15 days: 100% Package components Each supplier's own policy (e.g. ticketed flight: 100%; transfer: free until 48 h; activity: free until 24 h)
+9.2 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-080 Cancellation penalty for a hotel stay follows its tiered policy policy.tie rs As in 9.1 Tiers as in 9.1 Always on Rate plan, season
+BR-BK-081 Package penalty = the higher of (a) the package's company tier on the package total and (b) the sum of each component's supplier penalty package.ca ncel_mode Higher of the two Higher of the two; package tier only; components only Always on Package ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-082 No-show: if the guest hasn't arrived by the cut-off, the no-show penalty applies, the remaining nights are released, and their payment refunded noshow.cut off, noshow.pen alty 06:00 day after arrival; first night Any time; first night, full stay Always on Property
+BR-BK-083 Partial cancellation (some rooms, travellers or components): penalty on the cancelled part only; the remaining part is re-priced if its price depended on the cancelled part (e.g. single supplement) — — — Fixed —
+BR-BK-084 Refund = amount paid − penalty. Payment gateway fees are not deducted unless configured refund.ded uct_gatewa y_fee Off On, Off Toggle Tenant
+BR-BK-085 Refunds go to the original payment method, initiated within N business days refund.ini tiate_days 1 0–5 Always on Tenant
+BR-BK-086 The guest may take a credit voucher instead of a refund, worth X% of the refundable amount, valid for N months voucher.en abled, voucher.bo nus_pct, voucher.va lid_months On, 110%, 12 On/Off, 100–130%, 3–24 Toggle Tenant
+BR-BK-087 Supplier or property failure (flight cancelled by the airline, hotel can't honour the booking): full refund or free rebooking for the affected items, and the guest is told within 1 hour of the system learning of it — — — Fixed —
+BR-BK-088 Waiver events (natural disaster, travel ban, strike) can be declared by a waiver.eve nts None Destination × dates × products Toggle Tenant ID Rule Parameter Default Options / range On/Off Scope reservations manager for a destination and date range, waiving penalties on matching bookings
+BR-BK-089 Tax on penalties follows country rules (penalty inclusive of tax by default) penalty.ta x_mode Inclusive Inclusive, plus tax Always on Country
+BR-BK-090 The penalty and refund are read back (call) or shown (WhatsApp) and the guest must explicitly agree before cancelling; a cancellation number is issued and recorded — — — Fixed —
+BR-BK-091 The AI agent and WhatsApp cancel within policy automatically; waivers, goodwill gestures and disputes go to staff — — — Fixed —
+BR-BK-092 Cancellation updates the PMS and suppliers; inventory is released immediately — — — Fixed —
+9.3 Worked examples Hotel examples use the section 6 booking: 20–23 Dec, flexible rate, nights INR 9,000 / 9,000 / 11,000 + child INR 1,500 a night, GST 18%, total INR 39,530. The free cancellation deadline is 17 Dec, 14:00 property time.
+# Situation Paid so far Penalty Refund
+1 Cancels 10 Dec Deposit INR 11,859 0 (before deadline) INR 11,859
+2 Cancels 17 Dec 13:59 / 14:00 Full INR 39,530 0 / first night INR 39,530 / see 3
+3 Cancels 18 Dec Full INR 39,530 First night: (9,000 + 1,500) × 1.18 = INR 12,390 INR 27,140
+# Situation Paid so far Penalty Refund
+4 No-show (not arrived by 06:00 on 21 Dec) Full INR 39,530 First night INR 12,390; nights 2–3 released INR 27,140
+5 Cancels 10 Dec, non-refundable rate Full 100% 0
+10. Communications: WhatsApp messages and AI calls Guests hear from the system by WhatsApp messages and AI calls, with email carrying vouchers and invoices. Every message and call is tied to a booking event or date, sent in the guest's language and local time, and logged on the booking.
+10.1 When communications are sent A = arrival or departure date; B = balance due date. Times are in the guest's local time unless stated. ID Communication When (default) Channel Condition
+G-01 Hold and payment link On hold WhatsApp (+ email) —
+G-02 Hold expiring 10 min before hold expiry WhatsApp; AI call if the booking started on a call that has ended Not yet paid
+G-03 Booking received (items on request) On payment, while any item is on request WhatsApp + email —
+G-04 Booking confirmed All items confirmed WhatsApp + email with voucher —
+G-05 Supplier declined On decline AI call, then WhatsApp with alternatives —
+G-06 Balance reminders B − 7 days (WhatsApp); B − 2 days (WhatsApp + AI call); B (WhatsApp) WhatsApp, AI call Balance unpaid
+G-07 Unpaid balance: cancellation warning, then notice B + 1 (WhatsApp + AI call); B + grace (WhatsApp + email) WhatsApp, AI call
+BR-BK-046
+G-08 Traveller documents request Supplier deadline − 7 days; reminder at − 3 days WhatsApp with secure form link Package needs documents ID Communication When (default) Channel Condition
+G-09 Pre-arrival A − 3 days, 10:00 WhatsApp; AI call for packages and VIPs (travel briefing) Confirmed
+G-10 Day before A − 1, 18:00 WhatsApp Confirmed
+G-11 Modification confirmed On change WhatsApp + email with new voucher —
+G-12 Cancellation confirmed On cancellation WhatsApp + email —
+G-13 Refund processed When the gateway confirms WhatsApp —
+G-14 Disruption (flight cancelled or retimed, hotel issue) Within 1 hour of the system learning of it AI call + WhatsApp with options Any hour (exempt from quiet hours)
+G-15 Arrival check Arrival day, 20:00 property time AI call Not checked in, no late-arrival note
+G-16 Feedback Day after checkout or return, 11:00 WhatsApp (rating 1–5) Completed
+G-17 Service recovery Within 2 hours of a rating of 1 or 2 Staff call task (human) Low rating
+G-18 Expired hold follow-up Next day, 11:00 WhatsApp Hold expired unpaid; guest gave marketing consent
+10.2 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-100 Booking-related (transactional) messages need the guest's WhatsApp opt-in, captured at booking; promotional messages — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope (G-18, upsells) need separate marketing consent
+BR-BK-101 Quiet hours in the guest's local time; G-14 (disruption) is exempt comms.quie t_hours 21:00–0 8:00 Any window Always on Tenant
+BR-BK-102 At most one outbound AI call per guest per day, except G-14 and G-15 comms.max_calls_day 1 1–3 Always on Tenant
+BR-BK-103 Unanswered calls retried N times, M minutes apart, then a WhatsApp "we tried to reach you" call.retry_count, call.retry_gap_min 2, 60 (G-14: 3, 15) 0–5, 5–240 Always on Tenant
+BR-BK-104 Language: the guest's chosen language; the AI agent switches if the guest speaks another supported language comms.lang uages Tenant list Any supported Always on Tenant
+BR-BK-105 Call recording notice at the start of every call. Where local law needs explicit consent to record, the agent asks, and if refused continues without recording call.recor ding_conse nt_mode Per country Notice only, ask consent Always on Country
+BR-BK-106 Before discussing an existing booking, the caller is verified: calling from the booking's phone number, or booking reference + last name. Without that, no booking details are given — — — Fixed —
+BR-BK-107 All amounts, dates, policies and names come from the booking record; nothing is generated in conversation — — — Fixed —
+BR-BK-108 Every message and call is logged on the booking with template or script version, status and disposition — — — Fixed —
+10.3 WhatsApp templates (English; translated per language) ID Template Body Buttons
+G-01 bk_hold_paylink Hi {{1}}, we've held {{2}} for {{3}} at {{4}} {{5}} (total, incl. taxes). Pay {{6}} {{7}} by {{8}} to confirm. Cancellation: {{9}} Pay now · Change · Talk to us
+G-02 bk_hold_expiring Your hold on {{1}} ends at {{2}}. Pay {{3}} {{4}} to keep it. Pay now
+G-03 bk_received Booking {{1}} received. Confirmed: {{2}}. Awaiting supplier: {{3}}. We'll update you by {{4}}. View booking
+G-04 bk_confirmed Confirmed! Booking {{1}}: {{2}}, {{3}} to {{4}}, {{5}}. Paid {{6}} {{7}}; balance {{8}} {{9}} due {{10}}. Free cancellation until {{11}}. View voucher · Manage booking
+G-05 bk_supplier_decline d Sorry, {{1}} isn't available for booking {{2}}. Options: {{3}}. Or cancel this part for a full refund of {{4}} {{5}}. See options · Cancel this part
+G-06 bk_balance_due Booking {{1}}: balance {{2}} {{3}} is due on {{4}}. Pay now
+G-07 bk_balance_overdue Booking {{1}}: balance {{2}} {{3}} was due {{4}}. Unless paid by {{5}}, the booking will be cancelled and {{6}} {{7}} retained under the cancellation policy. Pay now · Talk to us
+G-08 bk_documents For booking {{1}}, please add traveller details for {{2}} by {{3}} so we can issue tickets. Secure form: {{4}} Open form
+G-09 bk_pre_arrival {{1}}, we look forward to welcoming you on {{2}}. Check-in from {{3}}. Address: {{4}}. Add an airport transfer or early check-in? Add transfer · Early check-in · Directions
+G-10 bk_day_before Tomorrow: {{1}}. {{2}} View voucher · Call us
+G-11 bk_modified Booking {{1}} updated: {{2}}. Difference: {{3}} {{4}}. New voucher attached. View voucher
+G-12 bk_cancelled Booking {{1}} cancelled (ref {{2}}). Charge: {{3}} {{4}}. Refund: {{5}} {{6}} to {{7}}, started {{8}}. View details ID Template Body Buttons
+G-13 bk_refund_done Refund of {{1}} {{2}} for booking {{3}} has been processed to {{4}}. It may take {{5}} days to show. —
+G-14 bk_disruption Important: {{1}} for booking {{2}}. Your options: {{3}}. Reply or call us at {{4}}. Option 1 · Option 2 · Call me
+G-16 bk_feedback How was your stay at {{1}}? 1 · 2 · 3 · 4 · 5 Filled example (G-04): Confirmed! Booking GBX7K2QM: Deluxe Sea View, Breakfast, 20 Dec to 23 Dec, 2 adults + 1 child. Paid INR 11,859; balance INR 27,671 due 6 Dec. Free cancellation until 17 Dec, 14:00 (property time). On WhatsApp, the guest can also book, modify and cancel in conversation (section 5). Those flows use session messages with the same content, quick replies, and the same consent rules.
+10.4 AI call scripts Scripts are written in English and translated per language. Every call opens with the brand name, the agent's role, and the recording notice (
+BR-BK-105).
+CALL-A — Inbound booking Step Agent says Handling
+1 Hello, thank you for calling {brand}. I'm your booking assistant. This call may be recorded. How can I help? Recognise known guest by number; intent: new booking, existing booking, other
+2 Where would you like to stay, and for which dates? How many adults, and any children? What are the children's ages? Collect destination or property, dates, guests, rooms, budget, purpose
+3 I have {n} options. First, {property}, {room}, {meal plan}, {total} in total including taxes; you can cancel free until {deadline}. Second… Which would you like? At most 3 options (
+BR-BK-014); read from quote
+4 I've held {option} for you for 30 minutes at {total}. Hold (
+BR-BK-030)
+5 Can I have the lead guest's full name? Let me spell that back: {letters}. And an email address? Names spelled back (
+BR-BK-056)
+6 To confirm, there's a {deposit} deposit now and the balance of {balance} by {date}. I'm sending a secure No card details over the phone (
+BR-BK-045) Step Agent says Handling payment link to your WhatsApp now. I'll stay on the line.
+7 Payment received. Your booking is confirmed. The reference is {ref letters spelled}. Details are on WhatsApp and email. Anything else? Only after PMS confirmation (
+BR-BK-050)
+CALL-B — Inbound change or cancellation Step Agent says Handling
+1 I can help with that. Can I have the booking reference and the lead guest's last name? Skip if calling from the booking's number (
+BR-BK-106)
+2 I have booking {ref}, {summary}. What would you like to change? Modify or cancel 3 (modify) Moving to {new dates} costs {difference} more, plus a {fee} change fee, so {total} to pay. Would you like to go ahead? Read-back + consent (
+BR-BK-068) 3 (cancel) If you cancel now, the charge is {penalty} because {reason}, and you'll get {refund} back to your {method}, or a voucher for {voucher}. Shall I cancel? Read-back + consent (
+BR-BK-090)
+4 Done. Your {change or cancellation} reference is {ref}. I've sent the details on WhatsApp. —
+CALL-C — Outbound balance reminder (G-06, G-07) Step Agent says Handling
+1 Hello, this is {brand}'s booking assistant calling about your stay at {property} on {date}. This call may be recorded. Am I speaking with {lead guest}? Verify (
+BR-BK-106)
+2 The balance of {amount} is due on {due date}. I can send you a secure payment link now. — 3 (overdue) The balance was due on {due date}. If it isn't paid by {deadline}, the booking will be cancelled and {retained} kept under the policy.
+G-07 wording only
+4 Shall I send the link? Yes → LINK_SENT; later → PROMISED_DATE; wants to Step Agent says Handling cancel → CALL-B; issue → NEEDS_STAFF
+CALL-D — Pre-arrival travel briefing (G-09, packages and VIPs) The agent confirms the arrival details, reads the flight number and time, the transfer pickup point and time, check-in time and the hotel address. It offers listed add-ons with their prices and takes any arrival-time notes for the hotel.
+CALL-E — Disruption (G-14) Step Agent says Handling
+1 I'm calling with an important update about booking {ref}: {event, e.g. your flight on 20 Dec has been cancelled by the airline}. Verify first
+2 Your options are: {option 1}, {option 2}, or a full refund of {amount} for this part. Which would you prefer? Options from operations or rules (
+BR-BK-087)
+3 I've {action}. You'll get the updated details on WhatsApp. Complex cases → NEEDS_STAFF
+CALL-F — Arrival check (G-15) The agent asks whether the guest is still arriving tonight and roughly when. A late arrival is noted for the front desk so no no-show is applied. A guest who isn't coming is offered CALL-B, and the no-show rules are explained.
+10.5 Call dispositions Code Meaning Mandatory fields Next action BOOKED Booking made on the call Booking ref — HELD_NOT_PAID Hold made, payment pending at call end Hold expiry G-02 QUOTE_ONLY Options given, guest didn't hold Quote id G-18 if consent NO_AVAILABILITY Nothing suitable Search criteria Logged for demand reporting Code Meaning Mandatory fields Next action MODIFIED Change applied New version, difference
+G-11 CANCELLED Cancelled Penalty, refund, cancellation ref
+G-12 LINK_SENT Payment link sent Amount Re-check payment in 2 h PAID_ON_CALL Paid during call Payment ref — PROMISED_DATE Guest will pay later Date Reminder that morning LATE_ARRIVAL Guest still coming, late Expected time Note to front desk; no-show suppressed NOT_COMING Guest won't arrive — CALL-B / no-show rules DISRUPTION_RESOLVED Guest chose an option Option Operations executes NEEDS_STAFF Needs a human Reason Callback task to call centre within SLA VERIFICATION_FAILED Caller couldn't be verified — No details given WRONG_NUMBER Not the guest — Flag contact for correction CALLBACK Asked to call later Time Rescheduled
+NO_ANSWER / BUSY / UNREACHABLE Not connected — (system) Retry per
+BR-BK-103 OPTED_OUT Asked not to be called — WhatsApp only from then on
+10.6 Concierge outreach (Journey B): script, messages and post-call processing
+CALL-G — Outbound concierge call. Agent persona "Neha" (configurable per client). The destination and offers always come from the trip context; in this example the trip is Delhi → Dubai, so Abu Dhabi is offered as a nearby destination.
+# Stage Agent says (example) Handling
+1 Opening Hello, this is Neha, an AI assistant calling from {brand}. This call may be recorded. Am I speaking with Rohit? AI disclosure (
+BR-BK-118); wrong
+# Stage Agent says (example) Handling person → WRONG_PERSON
+2 Context Thank you, Rohit. I see you're flying from Delhi to Dubai on 12 March and returning on 18 March. Is this a good time for a two-minute chat about your trip? No → CALLBACK_REQUEST with preferred time
+3 Positioning I can help with anything you might need there: airport transfers, a hotel, or sightseeing. It's completely optional. What would be useful? —
+4 Interest (Traveller: "Sightseeing. ") None → NOT_INTERESTED, graceful close (
+BR-BK-121)
+5 Destination Would you like to explore Dubai itself, or also nearby places like Abu Dhabi? Nearby from catalogue (
+BR-BK-116)
+6 Offer Abu Dhabi has some iconic sights, including the Sheikh Zayed Grand Mosque and the city's cultural landmarks. We have curated sightseeing packages that keep things comfortable and well paced. Value first; no long lists
+7 Selection Would you prefer a one-day overview or a more relaxed two-day package? ("Two days. ") Confirms choice back
+8 Review The two-day package covers the Grand Mosque, key cultural landmarks and city highlights, with a guide and transport. I'm sending the details to your WhatsApp now. Card sent within 5 s (
+BR-BK-120) 8a Q&A ("What's the best time to visit the Grand Mosque?") Mornings are usually best: fewer crowds and cooler weather. Answer only from knowledge base (
+BR-BK-119)
+9 Confirmation Have a look on WhatsApp. The total for two adults is {price} including taxes. Shall I go ahead? ("Yes, looks good. ") Price stated before link (
+BR-BK-117)
+10 Payment I've sent a secure payment link on WhatsApp. You can pay whenever convenient before {hold expiry}. I won't ask for card details on this call. PAYMENT_LINK_SHARED
+# Stage Agent says (example) Handling
+11 Close Once you've paid, the confirmation will come on WhatsApp. Thank you for flying with {brand}, Rohit. Have a great trip! — Messaging-only outreach (when the channel decision is not voice): Channel Template Content WhatsApp cg_offer Hi {{1}}, for your trip to {{2}} on {{3}}, we can arrange an airport transfer, a hotel or sightseeing. Buttons: Airport transfer · Hotel · Sightseeing · Not now. A button opens the WhatsApp booking flow (Journey A steps 3–9) Email cg_offer_email Same offer with 3 curated options per category, images, prices including taxes, and a "Book on WhatsApp" link SMS cg_offer_sms {{brand}}: Need a transfer, hotel or sightseeing in {{city}}? See
+options: {{short link}} (under 160 characters; DLT-registered where required) Post-call processing. Within 2 minutes of every concierge call ending, the AI agent produces a summary, one primary disposition, any secondary dispositions, a criticality (positive, neutral, negative), the next action, and the extracted details. These go to the core system by webhook (BK-C12). Dispositions (two levels) L1 disposition L2 details captured Criticality Next action Services Booked Services, booking ref Positive Fulfilment workflow Booking Confirmation Shared Channels used Positive — Payment Link Shared Amount, link expiry Positive Payment follow-up (G-02)
+Interested but Reviewing Options Preferred follow-up date, preferred follow-up time Positive Follow-up at that time (
+BR-BK-122) Information Shared via WhatsApp What was shared Neutral Follow-up after 24 h if no action Callback Request Preferred callback date, preferred callback time Neutral Schedule callback Not Interested Reason, if given Negative No further outreach for the trip L1 disposition L2 details captured Criticality Next action Call Disconnected Midway Last completed stage Neutral One retry within 30 min, resuming Needs Staff Reason Neutral Callback task for call centre Wrong Person / Opted Out / DND Blocked — Negative Stop; update contact flags No Answer / Busy / Unreachable (system) Attempt number Neutral Retry per
+BR-BK-115 When a call has several outcomes, all are listed, and the primary is the highest in this order: Services Booked → Payment Link Shared → Interested but Reviewing → Information Shared → Callback Request → Not Interested → Call Disconnected. Extracted details Detail Description Service opted Transfer, hotel, sightseeing (one or more) Type of cab Sedan, SUV, van, traveller, luxury car Airport drop location Where the arrival transfer goes Return pickup location Where the departure transfer picks up Return pickup time When the cab arrives for the return journey Hotel name Hotel chosen Destination Destination booked for
+Package booked Name of package Party size and dates Travellers and service dates Special requests Anything else the traveller asked for
+11. Integrations and APIs
+11.1 External systems System Direction What moves Mode PMS / channel manager (own hotels) Both Availability, rates, restrictions in; reservations, changes, cancellations out; check-in and checkout status in API (push ARI updates + real-time availability check); System Direction What moves Mode file fallback for rates Flight content (GDS, NDC or aggregator) Both Search, price, book, ticket, change, cancel; schedule changes Supplier API through an adapter Partner hotels (direct or bed bank) Both Availability, price, book, cancel API or email (on request) Transfers, activities, insurance suppliers
+Both Availability, price, book, cancel, vouchers API, portal or email (on request) Payment gateway Both Payment links, tokenised guarantees, captures, refunds, status webhooks API + webhooks FX rate provider In Daily or intraday rates API Email service Out Confirmations, vouchers, invoices API WhatsApp Business provider, voice telephony Both Messages, calls, replies Existing Vibrium platform CRM / loyalty (optional) Both Guest profile, preferences, member status API Every supplier connects through one supplier adapter contract (search, quote, book, modify, cancel, status), so a new supplier only needs a new adapter. Suppliers without APIs use the "on request"
+adapter, which emails the request and gives operations a screen to record the answer.
+11.2 Booking APIs The AI agent, WhatsApp flow and staff console all use the same APIs, so every channel gets the same answer. Conventions: bearer auth with tenant from the credential, Idempotency-Key on every POST, ISO 8601 timestamps with offset, amounts as decimals with an ISO 4217 currency code, standard error envelope. ID Endpoint Purpose BK-C1 POST /v1/search Availability and price for stays and packages BK-C2 POST /v1/quotes · POST /v1/quotes/{id}/hold Create a quote; hold it BK-C3 POST /v1/bookings Create a booking from a held quote with guest details; returns payment link ID Endpoint Purpose
+BK-C4 GET /v1/bookings/{ref} Booking with items, payments, policies, versions, communications BK-C5 POST /v1/bookings/{ref}/change-quote s · POST /v1/bookings/{ref}/changes Price a change; apply it after consent BK-C6 POST /v1/bookings/{ref}/cancel-quote s · POST /v1/bookings/{ref}/cancellation s Compute penalty and refund; cancel after consent BK-C7 POST /v1/payments/webhook Gateway payment and refund status BK-C8 POST /v1/pms/{property}/ari Availability, rates and restrictions pushed by the PMS or channel manager BK-C9 POST /v1/suppliers/{code}/events Supplier confirmations, declines, schedule
+changes, cancellations BK-C10 GET /v1/guests/lookup?phone= Recognise a caller or WhatsApp sender (verified data only) BK-C1 request { "product": "STAY" , "destination": { "type": "PROPERTY" , "code": "GOA-SB" }, "check_in": "2026-12-20" , "check_out": "2026-12-23" , "rooms": [ { "adults": 2, "children_ages": [8] } ], "display_currency": "GBP" , "channel": "VOICE" , "guest_ref": "gst_01JBQ2" } BK-C1 response (one option shown) { "search_id": "srch_01JBQ3" , "options": [ { "option_id": "opt_1" , "property": "GOA-SB" , "room_type": "DLX-SEA" , "rate_plan": "FLEX-BB" , "meal_plan": "Breakfast" , "nights": [
+{ "date": "2026-12-20" , "amount": 9000.00 }, { "date": "2026-12-21" , "amount": 9000.00 }, { "date": "2026-12-22" , "amount": 11000.00 } ], "extras": [ { "type": "CHILD" , "per_night": 1500.00, "nights": 3, "amount": 4500.00 } ], "taxes": [ { "name": "GST" , "rate_pct": 18.0, "amount": 6030.00, "included": false } ], "total": { "amount": 39530.00, "currency": "INR" }, "display_total": { "amount": 380.83, "currency": "GBP" , "fx_rate": 103.80 }, "cancellation": { "summary": "Free cancellation until 17 Dec 2026, 14:00 property time; after that, first night charged" , "free_until": "2026-12-17T14:00:00+05:30" },
+"payment": { "deposit_pct": 30, "deposit": 11859.00, "balance_due": "2026-12-06" }, "speakable": "Deluxe sea-view room with breakfast, 39,530 rupees in total including taxes, about 381 pounds. Free cancellation until 17 December, 2 pm hotel time. " } ] } speakable is the text the AI agent reads, generated by the system from the same data (
+BR-BK-026). BK-C6 cancel-quote response { "booking_ref": "GBX7K2QM" , "as_of": "2026-12-18T10:05:00+05:30" , "items": [ { "item": "STAY-1" , "policy_tier": "After free deadline: first night" , "penalty": 12390.00, "refundable": 27140.00 } ], "paid": 39530.00, "penalty_total": 12390.00, "refund": { "amount": 27140.00, "currency": "INR" , "method": "Original card ending 4417" }, "voucher_alternative": { "amount": 29854.00, "valid_until": "2027-12-18" }, "cancel_quote_id": "cq_01JBR9" , "expires_at": "2026-12-18T10:20:00+05:30" } The cancellation (BK-C6 second call) must reference a cancel quote that hasn't expired, so the guest is
+always charged what they were told.
+11.3 Concierge trigger and post-interaction webhook These follow the Vibrium platform's standard contracts (/add-lead and the post-call webhook), extended for multi-segment trips, consent and booking outcomes. ID Direction Endpoint Purpose BK-C11 Core system → Vibrium POST /add-lead Communication trigger with traveller and trip context (
+BR-BK-110) BK-C12 Vibrium → core system POST {core_webhook_url} Outcome of every concierge interaction: call or messaging, dispositions, details, bookings BK-C11 request { "bot_id": "VB_CONCIERGE" , "campaign": "post-booking-concierge" , "contact_details": { "contact_type": "airline_passenger" , "booking_id": "PNR-6E4K2Q" , "customer_name": "Rohit" , "phone": "+9198XXXXXXXX" , "email": "customer@example.com" , "preferred_language": "English" , "time_zone": "Asia/Kolkata" , "consent": { "whatsapp": true, "marketing_calls": true, "captured_at": "2026-02-01T10:12:00+05:30" }, "passenger_count": 2,
+"travel_class": "Economy" , "journey_type": "RoundTrip" , "segments": [ { "from_city": "Delhi" , "to_city": "Dubai" , "to_airport": "DXB" , "departure": "2026-03-12T09:30:00+05:30" , "arrival": "2026-03-12T11:45:00+04:00" }, { "from_city": "Dubai" , "to_city": "Delhi" , "from_airport": "DXB" , "departure": "2026-03-18T18:45:00+04:00" , "arrival": "2026-03-18T23:30:00+05:30" } ] } } The platform's earlier format with onward_journey and return_journey objects is also accepted and mapped to segments. BK-C11 response { "success": true, "message": "Communication trigger accepted" , "data": { "contact_id": "PNR-6E4K2Q-CC"
+, "campaign_id": "post-booking-concierge-2026" , "channel_decided": "VOICE" , "first_attempt_at": "2026-02-01T11:00:00+05:30" } } Rejections return success: false with a reason code: NOT_ELIGIBLE (with the rule), DUPLICATE, NO_CONSENT, DNC_BLOCKED, INVALID_CONTEXT. BK-C12 payload (standard platform fields; additions noted below) { "event": "interaction_completed" , "id": "019aa435-3e6e-766a-a061-69ed0b5b6c20" , "contact_id": "PNR-6E4K2Q-CC" , "contact_name": "Rohit" , "contact_phone": "+9198XXXXXXXX" , "booking_id": "PNR-6E4K2Q" , "channel": "VOICE" , "bot_id": "VB_CONCIERGE" , "call_type": "Outbound"
+, "call_id": "019aa435-3e6e-766a-a061-69ed0b5b6c20" , "call_attempt_number": 1, "call_connected": true, "call_engaged": true, "call_transferred": false, "call_start_time": "2026-02-01T11:00:05+05:30" , "call_duration": 160, "call_ended_reason": "customer-ended-call" , "recording_url": "https://… " , "transcript_url": "https://… " , "disposition": "Payment Link Shared" , "disposition_criticality": "Positive" , "next_actions": "Payment follow-up" , "call_summary": "Traveller chose a two-day Abu Dhabi sightseeing package for 2 adults on 14–15 March, reviewed it on WhatsApp, confirmed the total and received a
+payment link. " , "all_dispositions": [ { "main_category": "Payment Link Shared" , "sub_category": null, "disposition_criticality": "Positive" , "reason": "Confirmed package after WhatsApp review" , "next_actions": "Payment follow-up" }, { "main_category": "Information Shared via WhatsApp" , "sub_category": null, "disposition_criticality": "Neutral" , "reason": "Package details sent during call" , "next_actions": null } ], "extracted_additional_details": [ { "key": "Service Opted" , "value": "Sightseeing Package" }, { "key": "Destination" , "value": "Abu Dhabi" }, { "key": "Package Booked" , "value": "2-day Abu Dhabi Sightseeing" }
+], "booking": { "booking_ref": "GBQ4M7XT" , "status": "pending_payment" , "total": 1380.00, "currency": "AED" , "payment_link_expires_at": "2026-02-01T11:32:00+05:30" }, "next_retry_scheduled": false, "created_at": "2026-02-01T11:03:10+05:30" } Additions to the standard payload: event, channel, booking_id, and the booking object. Messaging-only outcomes use the same payload with channel set to WHATSAPP, EMAIL or SMS, and with call fields null. Further events are payment_completed, booking_confirmed, booking_modified and booking_cancelled, so the core system can track fulfilment. Each webhook is idempotent on id +
+event; failed deliveries retry 5 times with backoff (1, 2, 5, 10, 30 minutes) and are then listed for operations.
+11.4 Deployment options The same functions run in either model. Model Description On-prem (client-hosted on AWS) The platform runs in the client's own AWS account. The core system calls the trigger API inside that environment. Telephony connects through the client's dialer or SIP trunk. Data stays in the client's account and region Vibrium cloud The platform runs in Vibrium-managed infrastructure; the client integrates through secure APIs and webhooks Indicative components for on-prem (final sizing from call volume): EC2 for real-time voice and agent servers; Lambda and containers for the backend; API Gateway and an Application Load Balancer;
+DynamoDB or Aurora for data; Redis cache; S3 for recordings and transcripts; SQS and EventBridge for queues and events; CloudWatch and CloudTrail for monitoring and audit; Secrets Manager or Parameter Store; Certificate Manager; IAM; Bedrock (Claude models) for the AI agent; Auth0 for console authentication; CloudFormation for deployment. Speech-to-text and text-to-speech providers are selected per language. ID Requirement NFR-BK-01 Voice response time: agent starts replying within 1.5 s of the guest finishing, at p90 NFR-BK-02 Concurrency sized to the client's peak; the platform queues outbound calls
+beyond capacity rather than dropping them NFR-BK-03 Recordings and transcripts stored in the client's chosen region; retention configurable (default 180 days) NFR-BK-04 Availability 99.9% monthly for trigger API, booking APIs and webhooks
+11.5 Integration points with core booking platforms A core booking platform is the client's system where the primary booking lives and stays the source of truth. Examples:
+• an airline's passenger service or reservation system (the ticket and its segments);
+• a hotel group's central reservation system (CRS) or property management system (PMS);
+• an online travel agency's booking engine;
+• a tour operator or travel-management platform. This system connects to it at thirteen points. Only two are needed to go live; the rest add value as the integration matures. flowchart LR subgraph CORE[Core booking platform] CB[Primary bookings<br/>tickets, stays, trips] CP[Traveller profiles<br/>and consents] CO[Operations<br/>schedule changes, status] CC[Contact centre / CRM] CF[Payments / finance] end subgraph V[Booking Management + AI agent] T[Trigger and events intake] E[Booking engine<br/>ancillaries, stays, packages] A[AI voice + messaging] W[Webhooks and write-back] end CB -- IP-01 created, IP-02 changed, IP-03 cancelled --> T
+CO -- IP-04 disruptions, IP-05 status --> T CP -- IP-06 profile and consent --> A CB -- IP-09 offer catalogue --> E E -- IP-07 ancillary write-back --> CB E -- IP-08 payment and settlement --> CF W -- IP-10 interaction outcomes --> CC A -- IP-11 handover --> CC CB -- IP-12 guest verification --> A W -- IP-13 data export --> CF ID Integration point Direction When What moves Why
+IP-01 Booking created (trigger, BK-C11) Core → here On ticketing or confirmation Booking id, travellers, contact, language, segments or stay dates, class or room, loyalty tier, consents Starts Journey B
+IP-02 Booking changed Core → here On change New segments, dates, times, travellers Re-check eligibility and timing; re-quote date-dependent ancillaries (transfer times, hotel nights); tell the guest
+IP-03 Booking cancelled or refunded Core → here On cancellation Booking id, reason (guest or disruption) Stop outreach; cancel linked ancillaries under their policy, or free of charge if the core cancelled for disruption
+IP-04 Schedule change or disruption Core operations → here Real time Segment status, new times, cancellation Re-time transfers, adjust hotel arrival, send G-14
+IP-05 Check-in, boarding or arrival status Core → here Real time Status per segment and traveller Dispatch arrival transfer; suppress no-show on transfers for delayed arrivals
+IP-06 Traveller profile and consent lookup Here → core Before outreach and on inbound contact Consent flags (WhatsApp, calls, marketing), preferred language and channel, do-not-call, loyalty Eligibility (
+BR-BK-111, 112) and channel decision (
+BR-BK-113) ID Integration point Direction When What moves Why
+IP-07 Ancillary write-back Here → core On confirmation, change, cancellation Service type, booking ref, status, dates, price, currency Core links the ancillary to the primary booking (as a service record or remark), so its agents, app and emails show it
+IP-08 Payment and settlement Both Per payment; daily reconciliation file Payment ref, amount, currency, merchant, status; refunds Use the core's payment gateway or merchant account where required; reconcile revenue
+IP-09 Offer catalogue and pricing Core → here Daily or real time The core's own ancillary products and partner contracts (hotels, transfers, tours) with prices and rules Offers come from what the client sells (
+BR-BK-116)
+IP-10 Interaction outcomes (webhook, BK-C12) Here → core After every call or message outcome; booking events Dispositions, summary, extracted details, recording and transcript refs, booking status CRM update; fulfilment workflow in the core
+IP-11 Handover to the core contact centre Both When the AI needs a human (NEEDS_STAFF) Context, transcript, quote; warm transfer over SIP or callback task in the core CRM Seamless human follow-up
+IP-12 Guest verification Here → core Inbound calls and chats about a primary booking Booking id + last name, or registered phone → match yes/no
+BR-BK-106 against the core's records
+IP-13 Data export Here → core data platform Daily Interaction and booking facts Client reporting and analytics Integration patterns. Each point can use whichever pattern the core platform supports, configured per client: Pattern Typical use Real-time API (REST/JSON) IP-06, IP-07, IP-12 Event push (webhook) or message queue in the client's cloud (e.g. SQS, EventBridge, Kafka)
+IP-01 to IP-05, IP-10 Batch file over SFTP (CSV/JSON) IP-08 reconciliation, IP-09, IP-13, and any point where the core has no API A core platform adapter, built like the supplier adapter (section 11.1), maps each platform's fields to the canonical model in section 4. Adding a new core platform means writing an adapter, not changing the booking engine. ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-130 The core platform stays the source of truth for the primary booking. This system never changes it, except through the core's own API where the core allows it (for example adding an ancillary service record) — — — Fixed —
+BR-BK-131 Each integration point is configured per client: enabled, pattern, endpoint, authentication, field mapping core.integ ration_poi nts
+IP-01 and
+IP-10 on Each point on/off with its settings Toggle each Tenant
+BR-BK-132 Minimum to go live: IP-01 (trigger) and IP-10 (outcomes webhook). Recommended next: IP-02, IP-03,
+IP-04, IP-07 — — — Fixed —
+BR-BK-133 Core events are idempotent and versioned; an event older than the last one processed for that booking is ignored and logged — — — Fixed —
+BR-BK-134 A primary-booking change (IP-02) re-evaluates eligibility and re-quotes date-dependent ancillaries; any price change needs guest consent (
+BR-BK-068) — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope
+BR-BK-135 A primary-booking cancellation (IP-03) stops outreach within N minutes and cancels linked ancillaries: under their policies if the guest cancelled, free of charge if the core cancelled for disruption (
+BR-BK-087) core.cance l_stop_min 5 1–60 Always on Tenant
+BR-BK-136 Ancillary write-back (IP-07) is retried until accepted; if still failing after N minutes, operations are alerted. The core should show the ancillary within 5 minutes of confirmation core.write back_alert_min 30 5–240 Always on Tenant
+12. Exception scenarios ID Scenario System behaviour Rules EX-BK-001 Last room sold on another channel while the guest is paying Live re-check at booking fails; payment not taken (or auto-refunded if already captured); guest offered the nearest alternatives at once
+BR-BK-010, 050 EX-BK-002 PMS down when payment succeeds Booking pending with "confirmation in progress"; retries; staff alerted after 3 failures; guest told within 30 min
+BR-BK-050 EX-BK-003 Flight price rises 4% between quote and booking (tolerance 2%) Guest shown the new total and asked to accept before booking
+BR-BK-033 EX-BK-004 Supplier declines an on-request activity AI call + WhatsApp with alternatives, or that part cancelled with full refund
+BR-BK-051, G-05 EX-BK-005 Payment link expires unpaid Hold released; booking expired; G-18 next day if consent
+BR-BK-030 EX-BK-006 Guest pays twice (two links, two devices) Second payment auto-refunded; guest told
+BR-BK-044 EX-BK-007 Guest reads out a card number on a call Agent stops the guest, says card details aren't taken by phone, and
+BR-BK-045 ID Scenario System behaviour Rules sends a link; number redacted from recording and transcript EX-BK-008 Caller asks about a booking from an unknown number without reference No details given; asked for reference and last name or to call from the booking's number
+BR-BK-106 EX-BK-009 Balance unpaid 2 days after due date Auto-cancelled with deposit retained per policy; G-07 notice
+BR-BK-046 EX-BK-010 Airline cancels the flight 5 days before departure
+G-14 within 1 hour; options from operations; free rebooking or refund for affected parts
+BR-BK-087 EX-BK-011 Guest wants to cancel a non-refundable booking and asks for an exception AI states the policy; handover to staff for goodwill decision
+BR-BK-091 EX-BK-012 Guest arrives late at night after the 20:00 check LATE_ARRIVAL noted; no-show not applied
+G-15 EX-BK-013 Guest doesn't arrive and doesn't answer
+G-15 No-show at 06:00 next day; first night charged; remaining nights refunded
+BR-BK-082 EX-BK-014 Hotel oversold and can't host the guest (walk) Staff arrange equal or better nearby hotel at the client's cost; guest called; booking marked walked; no penalty
+BR-BK-087 EX-BK-015 Waiver event declared for a destination Matching bookings cancellable without penalty; guests contacted
+BR-BK-088 EX-BK-016 Group of 12 rooms asked on WhatsApp (threshold 9) Captured as group enquiry; staff call back
+BR-BK-017 EX-BK-017 Cancel quote expires before the guest agrees New cancel quote computed at the current time (penalty may change) BK-C6 EX-BK-018 Guest removes one traveller from a double-occupancy package Partial cancellation; remaining traveller re-priced with single supplement
+BR-BK-083 ID Scenario System behaviour Rules EX-BK-019 FX rate moves after quote Booking uses the rate locked at quote
+BR-BK-023 EX-BK-020 Guest replies STOP on WhatsApp Promotional messages stop; booking-critical messages continue by email and AI call
+BR-BK-100

@@ -1,0 +1,248 @@
+Travel & Hospitality Suite - BRD: Upsell
+1. Overview and scope Guests buy extras when they're planning, not when they're standing at the front desk, and they buy what fits their trip. Most hotels and travel sellers offer the same generic add-ons to everyone at checkout, or not at all. This BRD defines an upsell engine that decides, for each guest and each moment, which offers are eligible, which are most relevant, and at what price. It then presents them in the channels the suite already uses, and books and charges them through the same booking engine. In scope
+• Offer catalogue for hotels and packages: upgrades, stay extensions, early check-in and late checkout, meal plans, transfers, spa, dining, experiences, celebrations, travel extras (section 4).
+• Eligibility rules: who can be offered what, when, and when not (section 6).
+• Selection and pricing: ranking offers per guest and touchpoint; dynamic pricing for upgrades; bundles and discount limits (section 7).
+• Customer journeys: the stages and touchpoints where offers appear: at booking, post-booking concierge outreach, pre-arrival, arrival, in-stay, departure, post-stay (section 5).
+• Fulfilment: acceptance, payment by WhatsApp link, booking in PMS or outlet systems, and refund if an offer can't be delivered (section 8).
+• Communications: WhatsApp messages, AI call segments and concierge-conversation offers, with frequency limits (section 9).
+• Measurement and testing: offer performance and controlled experiments (section 11). Dependencies Needs From Bookings, guests, items, payment links (
+BR-BK-047), modifications and policies Booking Management BRD Concierge outreach journey (Journey B, section 5.1) and its call flow Booking Management BRD Pre-arrival touchpoints and add-on rules (
+BR-PA-019 to 021) Pre-Arrival BRD In-stay conversations and intents AI Concierge BRD Open disruption cases Disruption & Rebooking BRD Inventory, rates, outlet availability PMS, spa, dining and supplier systems Voice agent, WhatsApp, campaigns, scheduler Vibrium platform •
+BR-UP-000 The module is enabled per property and package product (upsell.enabled); each offer and each touchpoint can be switched on or off separately.
+2. Research summary Ancillary revenue is a major lever in travel and hospitality: airlines built whole business models on it, and hotels increasingly sell upgrades and extras before arrival. What works
+• Timing: offers convert best when the guest is planning (a week or a few days before arrival) and at moments of need (arrival day for early check-in, departure morning for late checkout, a rainy afternoon for the spa).
+• Relevance: offers matched to the trip sell far better than generic lists: family rooms or kids' activities for families, romance packages for anniversaries, airport transfers for guests arriving by air.
+• Few, clear choices: one to three offers with a clear price beats a long menu.
+• Visual and easy to buy: a photo, the total price including taxes, and a one-tap way to accept and pay.
+• Upgrade pricing: paid upgrades sell when priced well below the full rate difference, especially close to arrival when the better rooms would otherwise stay empty. What goes wrong
+• Offer fatigue: too many messages turn helpful offers into spam and cause opt-outs.
+• Bad timing: selling to a guest who is mid-complaint or whose flight was just cancelled damages trust.
+• Selling what isn't available: an upgrade sold and then not honoured costs more than it earned.
+• Hidden costs: prices without taxes and fees, or unclear cancellation terms, create disputes.
+• Consent: in many markets, promotional messages need marketing consent; offers inside a conversation the guest started, or within transactional messages, follow different rules. Pain points this BRD addresses Pain today Response Generic, untimed add-on lists Offers chosen per guest and moment from eligibility, relevance and availability Upgrades sold at the desk only Paid upgrades offered before arrival with dynamic pricing Offers reach unhappy or disrupted guests Hard exclusions for open complaints, disruptions, unpaid balances Too many messages Frequency caps and cool-off after a decline Overselling Live availability checks and holds; refund if not
+delivered No measurement Conversion, revenue and opt-out by offer, stage and channel; controlled tests
+3. Personas Persona Goal Surface Guest / traveller Add what makes the trip better, at a fair price, without being pestered WhatsApp, AI calls, concierge chat Revenue or commercial manager Grow ancillary revenue without hurting satisfaction Offer catalogue, rules, pricing, dashboard Property outlet managers (spa, F&B, transport) Fill capacity with paying guests Outlet availability, fulfilment tasks Front office Honour sold upgrades and early or late times PMS, arrivals board Package product manager Add experiences and extras to package trips Offer catalogue, supplier setup Marketing / compliance Respect consent and messaging rules Consent settings, opt-out
+reports
+4. Upsell opportunity catalogue Each offer has an ID, the product it applies to, the stages where it fits best, where its availability and price come from, how it's fulfilled, and the signals that make it relevant. The catalogue is configuration per property and package product; offers can be added, priced and switched on or off without code. Stages: B at booking · PB post-booking (concierge outreach) · PA pre-arrival · AR arrival day · IS in stay / on trip · DP departure · PS post-stay.
+4.1 Room and stay ID Offer Product Best stages Availability and price from Fulfilled by Relevance signals
+UO-01 Paid room upgrade (next category up, view, suite) Stay PA, AR PMS inventory; dynamic price (7.2) PMS room-type change (guaranteed ) Couple, occasion, stay of 3+ nights, loyalty tier, past upgrades
+UO-02 Guaranteed early check-in Stay PA, AR PMS: room free the night before PMS arrival time Morning flight arrival, long journey ID Offer Product Best stages Availability and price from Fulfilled by Relevance signals
+UO-03 Late checkout Stay IS (evening before), DP PMS: no arrival into that room PMS departure time Evening flight, leisure trip
+UO-04 Extra night Stay PA, IS Booking engine Booking modification Weekend stays, events nearby
+UO-05 Meal plan upgrade (e.g. breakfast → half board) Stay B, PA Rate plan supplement Rate plan change Resorts, families, remote locations
+UO-06 Room extras (extra bed, crib, connecting rooms) Stay PA Inventory of items PMS / housekeepi ng Children in party, group bookings
+UO-07 Parking or EV charging Stay PA, AR Outlet capacity Parking system / front office Guest arriving by car
+4.2 Food, wellness, occasions ID Offer Product Best stages Availability and price from Fulfilled by Relevance signals
+UO-08 Spa treatment or package Stay PA, IS Spa system slots Spa booking Couples, long stays, rainy forecast, wellness interest
+UO-09 Dining reservation or special dinner Stay PA, IS Dining system Table booking (+ prepaid menu) Occasion, first night, couples
+UO-10 Celebration package (cake, decoration, flowers) Stay PA Fixed price list Request to F&B and housekeeping + charge Birthday or anniversary noted, honeymoon rate
+UO-11 Kids' club or family activity Stay PA, IS Outlet capacity Outlet booking Children in party
+4.3 Transport and experiences ID Offer Product Best stages Availability and price from Fulfilled by Relevance signals
+UO-12 Airport transfer (arrival, departure, both) Both PB, PA, DP Transfer supplier Booking engine Arriving by air, no car, late arrival
+UO-13 Sightseeing, tours, experiences (incl. nearby destinations) Both PB, PA, IS Activity suppliers Booking engine Destination, party, interests, weather
+UO-14 Car hire Package PB, PA Car-hire supplier Booking engine Multi-city trip, self-drive destinations
+4.4 Travel extras (packages) ID Offer Product Best stages Availability and price from Fulfilled by Relevance signals
+UO-15 Travel insurance Package B, PB Licensed insurance partner only Partner policy issue International trips; only where licensed (
+BR-UP-028)
+UO-16 Flight extras (seat, extra bag, lounge, priority) Package with flights PB, PA Airline content where available (NDC) Airline booking Families (seats together), long-haul
+4.5 Bundles and return visits ID Offer Product Best stages Availability and price from Fulfilled by Relevance signals
+UO-17 Bundle (e.g. "Romance": upgrade + dinner + late checkout) Stay PA Components' availability; bundle price Each component as above Occasion, couples
+UO-18 Return visit offer Stay PS Promo code on base rates Booking engine High satisfaction ID Offer Product Best stages Availability and price from Fulfilled by Relevance signals score, repeat guest
+5. Customer journeys
+5.1 Stages and touchpoints Offers ride on touchpoints that already exist in the suite; the upsell engine decides which offers (if any) to include. Only the post-stay offer is a new, standalone message. Stage Touchpoint (existing) Default offers (if eligible) Max offers B Booking flow on AI call or WhatsApp (Booking BRD section 5, step 4)
+UO-05, UO-12,
+UO-15 1 PB Concierge outreach (Booking BRD 5.1) UO-12, UO-13,
+UO-14 3 PA Pre-arrival A − 7 welcome and A − 3 arrival details (PA-01, PA-02), pre-arrival call (PA-03)
+UO-01, UO-02,
+UO-08 to UO-12,
+UO-17 3 AR Arrival-day morning message UO-01 (last-minute price), UO-02 2 IS Concierge conversations: offers only in response to a related request, or one proactive in-stay message
+UO-08, UO-09,
+UO-13, UO-04 1 per conversation DP Evening before departure UO-03, UO-12 2 PS Day after feedback (if rating 4–5) UO-18 1
+5.2 Example journeys Family leisure stay. Rohit, 2 adults and 1 child (8), Goa resort, 20–23 Dec, breakfast rate, arriving by air. When Offer Why it's chosen At booking (call) Half board for INR 2,800 a night Remote resort, family; one offer only ￼ When Offer Why it's chosen A − 7 (WhatsApp) Airport transfer; kids' club Arriving by air; child in party A − 3 (WhatsApp) Sea-view family room upgrade at INR 1,900 a night Upgrade inventory free; 3-night stay In stay, rainy afternoon Family spa session Forecast rain; guest asked about indoor activities Evening of 22 Dec Late checkout until 15:00 for INR
+2,500 Flight at 19:30; room not needed Anniversary couple. Anniversary noted in pre-arrival preferences: offered the Romance bundle (upgrade + dinner + late checkout) at A − 7. No other dining offer is sent, because the bundle already includes it. Package traveller. Delhi → Dubai, 12–18 March. On the post-booking concierge call: airport transfer and a 2-day Abu Dhabi tour. At D − 3: seats together on the flight (if airline content allows). No in-trip offers while a disruption case is open. Business traveller. One night, arriving 22:00. Arriving late for one night, so early check-in, spa and dinner
+offers are filtered out; only parking is offered, and only if they're arriving by car. One message at most.
+6. Eligibility rules An offer is shown only if every eligibility rule passes. Rules are evaluated per guest, per offer, at the moment of the touchpoint (not when the schedule was built), so a complaint raised an hour ago stops an offer going out now. Rule tables use the suite format: Toggle, Always on or Fixed; the most specific scope wins (tenant → market → property or package → offer).
+6.1 Booking and guest state ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-010 Only confirmed bookings, with the payment due at booking received (Booking BRD
+BR-BK-047), get offers; quotes, holds and pending bookings don't - - - Fixed -
+BR-UP-011 No offers while the guest has an open complaint or an L3+ escalation (AI Concierge), an open disruption case (Disruption BRD), a balance past due, or a - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope change or cancellation in progress
+BR-UP-012 Offers resume N hours after a complaint or disruption case is resolved, and only if the guest's last reply wasn't negative upsell.res ume_after_h 24 0–168 Always on Tenant
+BR-UP-013 No offers for N days after a rating of 1 or 2 (feedback or CG-09) upsell.low_rating_pa use_days 7 0–30 Always on Tenant
+BR-UP-014 Guests marked "no offers" (house use, complimentary VIPs, guest request) and group bookings handled by a sales team get none - - - Fixed -
+BR-UP-015 Bookings from third-party channels (e.g. OTAs) get offers only where the client's contracts allow upsell.thi rd_party_a llowed Per channel On/Off per source Toggle Property
+6.2 Consent and messaging ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-016 Standalone offer messages (arrival-day, departure-eve, post-stay, proactive in-stay) need marketing consent - - - Fixed -
+BR-UP-017 Offers inside booking-related messages and calls (confirmation, pre-arrival, concierge outreach) must relate to the booking, and are allowed where the market's rules permit without marketing consent upsell.in_transactio nal_allowe d Per market On/Off per market Always on Market
+BR-UP-018 Inside a guest-initiated conversation, the concierge may offer only items related to what the guest asked about (e.g. asking - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope about the pool → spa offer allowed; asking for towels → no offer)
+BR-UP-019 A guest who replies STOP or declines offers twice in a stay gets no further offers that stay; STOP also removes marketing consent - - - Fixed -
+6.3 Offer fit ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-020 Each offer has a time window relative to arrival or departure (e.g. upgrade from A − 7 to A − 0 10:00; late checkout from D − 1 16:00 to D 10:00) offer.wind ow Per offer Earliest and latest offsets Always on Offer
+BR-UP-021 Live availability is checked when the offer is shown; upgrades only if the target room type keeps at least N rooms free after the sale (protection for arrivals and other channels) upgrade.pr otect_room s 1 0–10 Always on Property, room type
+BR-UP-022 Party fit: occupancy limits; age limits (spa, alcohol, activities) by country and outlet; children's offers only when children are in the party offer.age_min Per offer and country 0–25 Always on Offer, market
+BR-UP-023 Never offer what the booking already includes (e.g. breakfast in the rate, transfer in the package) or what the guest already bought - - - Fixed -
+BR-UP-024 Loyalty benefits first: if the guest's tier includes a free upgrade or late checkout, it's - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope applied, and the paid offer is for the next level up, if any
+BR-UP-025 Accessibility needs on the booking limit upgrades to rooms meeting the same needs - - - Fixed -
+BR-UP-026 Rate plans can exclude offers (e.g. corporate rates with fixed inclusions) rateplan.u psell_excl uded None Per rate plan and offer Toggle Rate plan
+6.4 Frequency and cool-off ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-027 Maximum offer-carrying messages per booking: per week before arrival, and per stay upsell.max_msgs_week , upsell.max_msgs_stay 2, 4 0–7, 0–10 Always on Tenant
+BR-UP-028 Legal restrictions: insurance only through a licensed partner in markets where that is allowed; alcohol offers only where legal and the guest is of age offer.lega l_markets Per offer Market list Always on Offer
+BR-UP-029 An offer declined is not shown again for N days (or the rest of the stay); an offer shown twice without a response counts as declined upsell.dec line_coolo ff_days 14 1–90 Always on Offer
+BR-UP-030 No standalone AI calls for offers; offers appear on calls only inside existing calls (concierge outreach, pre-arrival assist), and at most two per call - - - Fixed -
+BR-UP-031 A revenue manager can force-include or exclude an offer for a specific booking, with a reason - - - Fixed -
+7. Offer selection and pricing rules
+7.1 Selection ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-040 Relevance score = sum of weights for matching signals (e.g. children in party +3 for family offers; arriving by air +3 for transfers; occasion noted +4 for celebration and romance; 3+ nights +2 for upgrades; rain forecast +2 for spa; bought similar before +2) relevance. weights As stated Any signal list and weights Always on Tenant, property
+BR-UP-041 Ranking: relevance score × margin contribution; ties go to the lower price - - - Fixed -
+BR-UP-042 At most one offer per category per touchpoint; a bundle replaces its component offers - - - Fixed -
+BR-UP-043 Maximum offers per touchpoint as in 5.1 touchpoint .max_offer s Per touchpoint 0–3 Always on Touchpoint
+BR-UP-044 Offers with a relevance score below the minimum are not shown, even if slots are free relevance. min_score 2 0–10 Always on Tenant ￼
+7.2 Pricing ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-045 Every price is shown as the total including all mandatory taxes and fees, plus per night where relevant (Booking BRD
+BR-BK-024) - - - Fixed -
+BR-UP-046 Paid upgrade price per night = rate difference between target and booked room type for those nights × factor, rounded down to the nearest 100 (or currency step), never below the floor or above the full difference upgrade.fa ctor, upgrade.fl oor Factor by days to arrival: more than 7 days 0.60; 3–7 days 0.55; 1–2 days 0.45; arrival day
+0.35. Target room type at 85% occupancy or more: 0.90 Factor 0.2–1.0 per band; floor amount Always on Property, room type
+BR-UP-047 A price shown is held for N hours or until the stock changes, whichever comes first offer.pric e_hold_h 24 1–72 Always on Tenant
+BR-UP-048 Bundle price is at least X% below the sum of its components bundle.min_discount_pct 15% 5–40% Always on Offer
+BR-UP-049 Discounts on fixed-price offers can't exceed X% of list price (experiments included) offer.max_discount_p ct 30% 0–60% Always on Tenant
+BR-UP-050 Late checkout: free to the property's free time (AI Concierge 6.6); paid tiers beyond it latechecko ut.tiers Until 15:00: fixed price; until 18:00: 50% of the night's rate Any tiers Always on Property ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-051 Fixed-price offers (spa, transfers, tours, celebration) take their price from the outlet or supplier at the moment of showing - - - Fixed - Upgrade pricing example (family journey, 5.2). Booked deluxe room; sea-view family room is INR 3,500 a night more on each of the 3 nights. At A − 3 the target room type is at 60% occupancy, so the factor is
+0.55. Per night: 3,500 × 0.55 = 1,925, rounded down to INR 1,900. For 3 nights: 5,700 + GST 18% (INR 1,026) = INR 6,726, shown as "INR 1,900 a night, INR 6,726 in total including taxes" . On arrival day the same upgrade would be 3,500 × 0.35 = 1,225 → INR 1,200 a night, if still available.
+8. Offer lifecycle and fulfilment
+8.1 States State Meaning generated Chosen for a touchpoint, not yet shown shown In a message or read on a call accepted Guest said yes after price and terms read back or shown payment_pending Payment link sent (or room charge pending) confirmed Paid (or charged to the room) and booked in the fulfilling system delivered Service delivered (upgrade on arrival, spa done, transfer completed) declined Guest said no, or ignored it twice (
+BR-UP-029) expired Window or price hold ended, or payment not made in time cancelled Guest cancelled under the offer's terms refunded Not delivered or cancelled with refund ￼
+8.2 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-060 Acceptance needs the price (total, including taxes) and cancellation terms read back on a call or shown on WhatsApp, and an explicit yes (spoken or button); the consent is recorded - - - Fixed -
+BR-UP-061 Before the stay: payment by WhatsApp link, and the offer is confirmed only after payment (Booking BRD
+BR-BK-047). During the stay: may be charged to the room if the guest's folio allows charges, otherwise a payment link upsell.ins tay_room_c harge On On, Off Toggle Property
+BR-UP-062 Fulfilment by type: stay changes through the booking engine (new booking version and voucher); upgrades, early check-in and late checkout in the PMS; spa and dining in outlet systems; transfers, tours, car hire and flight extras with suppliers; celebration packages as requests to the owning departments (AI Concierge) - - - Fixed -
+BR-UP-063 Offers that can't be guaranteed in advance (e.g. early check-in when the room isn't free the night before) are sold as requests and charged only when delivered - - - Fixed -
+BR-UP-064 A paid offer that can't be delivered is refunded in full automatically; the guest gets an apology, and a goodwill gesture within the duty - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope manager's authority (AI Concierge
+BR-CG-046)
+BR-UP-065 Cancellation terms per offer, shown at offer time offer.canc ellation Free until 24 h before the service; supplier terms for tickets, flights and insurance Per offer Always on Offer
+BR-UP-066 Every sale records stage, touchpoint, channel, offer, price, experiment arm and the conversation that sold it, for reporting - - - Fixed -
+9. Communications Offers use WhatsApp and the AI voice agent, following the suite's communication rules (consent, quiet hours, AI disclosure, recording, verification) plus
+BR-UP-016 to 019, 027, 029 and 030. Tone: helpful, never pushy. Every offer has a price, what's included, the terms, and a one-tap way to accept or decline.
+9.1 WhatsApp Offer cards inside existing touchpoints. Offers are added to existing messages (pre-arrival PA-01 and
+PA-02, concierge outreach) as up to 3 cards. Each card has a photo, a one-line description, the total price including taxes and the cancellation line, with Add and No thanks buttons. Standalone templates (need marketing consent) ID Template When Body Buttons
+UP-01 up_arrival_day Arrival day, 09:00 Welcome day, {{1}}! {{2}} is available today for {{3}} {{4}} a night ({{5}} {{6}} in total, incl. taxes). {{7}} Add · No thanks
+UP-02 up_departure_ev e Evening before departure, 18:00 Heading home tomorrow? Stay until {{1}} for {{2}} {{3}}, or book your airport transfer for {{4}} {{5}}. Late checkout · Transfer · No thanks ID Template When Body Buttons
+UP-03 up_instay Once in stay, at a configured moment (e.g. rain forecast, 14:00) {{1}} this afternoon? {{2}} for {{3}} {{4}}; {{5}} slots left today. Book · No thanks
+UP-04 up_return Day after a 4–5 rating Thanks for staying with us, {{1}}. Come back before {{2}} and get {{3}} off your next stay with code {{4}}. Book now
+UP-05 up_confirmed On confirmation Added to booking {{1}}: {{2}}, {{3}} {{4}} paid. {{5}} View booking
+UP-06 up_refund Offer couldn't be delivered Sorry, we couldn't provide {{1}}. A full refund of {{2}} {{3}} has been started{{4}}. - Filled example (offer card at A − 3, family journey): 🌊 Sea-view family room. Wake up to the sea, with extra space for the family. INR 1,900 a night, INR 6,726 in total including taxes. Free cancellation until 24 hours before arrival. [Add] [No thanks] Accepting: tapping Add shows a confirmation with the total and terms, then the WhatsApp payment link (
+BR-UP-060, 061). After payment, UP-05.
+9.2 AI call segments Offers are read only inside calls that already happen: the concierge outreach call (Booking BRD CALL-G) and the pre-arrival assist call (Pre-Arrival PA-03). At most two offers per call (
+BR-UP-030). Step Agent says Handling
+1 One more thing that might make your stay nicer: {offer one-liner}. It's {price per night} a night, {total} in total including taxes, and you can cancel free until {deadline}. Read only after the call's main purpose is done
+2 Would you like me to add it? Yes → step 3; No → DECLINED, don't repeat; "maybe" → "I'll send it on WhatsApp so you can decide later" (SENT_TO_WHATSAPP)
+3 I've sent the payment link on WhatsApp. Once it's paid, it's confirmed. ACCEPTED_LINK_SENT 4 (only if a second offer is eligible Also, since you're arriving by air, would an airport transfer help? It's {price}. Same handling; never a third Step Agent says Handling and the first was accepted or declined politely)
+9.3 In-stay concierge conversations The concierge offers an item only when it relates to what the guest asked (
+BR-UP-018) and the guest's mood isn't negative. Guest: Is the pool open? It's raining a lot. Concierge: The pool is open until 8 pm, though it's quite wet out there. If you'd like something indoors, the spa has a 60-minute couples massage at 4:30 today, INR 7,080 including taxes. Want me to book it? If the guest asked for something functional ("two towels please") or is unhappy, no offer is made.
+9.4 Dispositions Code Meaning Next action ACCEPTED_LINK_SENT Guest accepted; payment link sent Payment follow-up; expire if unpaid at hold end ACCEPTED_ROOM_CHARGE Accepted in stay, charged to the room Fulfil DECLINED Guest said no Cool-off (
+BR-UP-029) SENT_TO_WHATSAPP Guest wants to think Card on WhatsApp; counts as shown NOT_OFFERED_MOOD Offer suppressed because of negative sentiment None OPTED_OUT_OFFERS Guest asked for no more offers No further offers that stay; marketing consent removed if STOP
+10. Integrations and APIs
+10.1 Systems System Direction What moves PMS Both Room type availability and rates, occupancy, folio charge capability; upgrades, arrival and departure time changes Spa, dining, kids' club, parking systems Both Slots and prices; bookings Transfer, tour, car hire suppliers; airline content Both Availability, prices, bookings (through the Booking BRD supplier adapters) Insurance partner Both Quote, policy issue (licensed partner only) Booking engine (Booking BRD) Both Stay changes, payment links, booking versions Loyalty / CRM In Tier, benefits, preferences, past purchases Weather service In Forecasts and severe-weather alerts for property
+and destination locations, used for stay, transfer and in-stay offers (10.3) WhatsApp, voice Both Offers and replies (Vibrium platform) Flight information system (core booking platform IP-04/IP-05 for packages; flight status provider by flight number for hotel guests) In Scheduled and actual arrival and departure times, delays, terminal; used for early check-in, late checkout, transfer and extra-night offers (10.4)
+10.2 APIs ID Endpoint Purpose UP-C1 POST /v1/upsell/offers:select Eligible, ranked, priced offers for a booking, stage and touchpoint (used by messages, calls and the concierge) UP-C2 POST /v1/upsell/offers/{id}/accept · /decline Record the guest's response with consent UP-C3 GET /v1/upsell/offers/{id} Offer state, price hold, payment and fulfilment status UP-C4 GET /v1/upsell/catalogue · PUT /v1/upsell/catalogue/{offer} Offer catalogue management (versioned) ID Endpoint Purpose UP-C5 GET /v1/upsell/performance?from=&to = Conversion, revenue and opt-outs by offer, stage, channel, arm UP-C1 request and response (example)
+{ "booking_ref": "GBX7K2QM" , "stage": "PA" , "touchpoint": "PA-02" , "channel": "WHATSAPP" , "max_offers": 3 } { "offers": [ { "offer_id": "ofr_01JG2Q" , "catalogue_id": "UO-01" , "title": "Sea-view family room" , "relevance": 7, "price": { "per_night": 1900.00, "nights": 3, "taxes": 1026.00, "total": 6726.00, "currency": "INR" }, "terms": "Free cancellation until 24 hours before arrival" , "hold_until": "2026-12-18T10:00:00+05:30" , "speakable": "A sea-view family room, 1,900 rupees a night, 6,726 rupees in total including taxes. " }, { "offer_id": "ofr_01JG2R" , "catalogue_id": "UO-12" , "title": "Airport transfer (arrival)"
+, "relevance": 5, "price": { "total": 1800.00, "currency": "INR" }, "terms": "Free cancellation until 24 hours before pickup" , "hold_until": "2026-12-18T10:00:00+05:30" } ], "suppressed": [ { "catalogue_id": "UO-05" , "reason": "ALREADY_INCLUDED" } ], "experiment": { "id": "exp_upgrade_factor" , "arm": "B" } }
+10.3 Weather forecast integration Item Detail Source Weather data provider API, queried by the coordinates of each property and package destination Data Daily and hourly forecast up to 7 days ahead: conditions, temperature, chance of rain; official severe-weather alerts Refresh Every 3 hours (UJ-07); the last good forecast is kept if the provider is unavailable How weather drives offers Weather signal Offers it supports Stage Clear or pleasant weather forecast for the day(s) after departure Extra night (UO-04): "Stay one more sunny day" PA, IS Pleasant weather during the stay Outdoor tours and experiences (UO-13), pool
+cabana, outdoor dinner PA, IS Rain likely on arrival or departure day Airport transfer (UO-12): "Skip the taxi queue in the rain" PA, DP Rain likely during the day in stay Spa (UO-08), indoor activities, kids' club (UO-11) IS High heat Spa, pool cabana, late checkout with an afternoon flight IS, DP Severe-weather alert at property or destination No offers; signal sent to Disruption & Rebooking for operations to confirm All ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-080 Weather signals: rain when chance of rain ≥ X% in the relevant window; pleasant when no rain signal and temperature within the property's comfort range; heat above Y °C weather.ra in_pct, weather.co mfort_rang e, weather.he at_c 60%, per property, 35 °C 30–90%, range, 25–45 °C Always on Property
+BR-UP-081 Only forecasts up to N days ahead are used for offers weather.ma x_days 5 1–7 Always on Tenant
+BR-UP-082 Weather adds relevance weight to the matching offers (
+BR-UP-040): rain +2 for transfers and indoor offers; pleasant +2 for extra night and outdoor offers; heat +1 for spa and cabana relevance. weights (weather) As stated Any Always on Property
+BR-UP-083 A severe-weather alert suppresses all offers for affected bookings and raises a disruption signal for operations - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope to confirm (Disruption BRD
+BR-DR-010)
+BR-UP-084 Weather is mentioned as a friendly reason, never as a warning or to create fear ("skip the queue in the rain" , not "you'll be stranded in a storm") - - - Fixed -
+10.4 Flight information integration Item Detail Source Packages: the core booking platform's flight data (Booking BRD IP-04, IP-05). Hotel stays: a flight status provider queried by the flight number the guest gave in pre-arrival arrival details (Pre-Arrival BRD
+BR-PA-016) Data Scheduled and estimated arrival and departure times, delays, cancellations, terminal Refresh Daily until 24 hours before the flight; then every 30 minutes; event-driven where the source pushes changes How flight times drive offers Flight situation Offers it supports Stage Arrival more than N hours before check-in time Guaranteed early check-in (UO-02) if the room is free the night before; otherwise as a request (
+BR-UP-063) PA, AR Arrival late at night or early morning before check-in Arrival transfer (UO-12); for very early arrivals, booking the previous night (extra night, UO-04) PA Departure more than N hours after checkout time Late checkout (UO-03) to the matching tier; departure transfer (UO-12) DP Departure very early (before 06:00) Early departure transfer; packed breakfast DP Departure delayed on the day while the guest is still at the hotel Late checkout or day-use room offered in real time, if available DP Arrival delayed into the night Early check-in offer withdrawn; arrival transfer re-timed (no extra charge)
+AR Packages with flights Flight extras (UO-16): seats together, extra bag, lounge for long layovers PB, PA ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-085 Early check-in offer when the flight lands more than N hours before check-in time (including travel time from the airport) flight.ear ly_arrival_h, property.a irport_tra vel_min 3, per property 1–8, minutes Always on Property
+BR-UP-086 Late checkout offer when the flight departs more than N hours after checkout time (after allowing for airport travel and a check-in buffer) flight.lat e_departur e_h, flight.air port_buffe r_min 3, 180 internationa l / 120 domestic 1–10, 60–240 Always on Property
+BR-UP-087 Departure transfer pickup time = flight departure − airport buffer − travel time, rounded down to 15 minutes - - - Fixed -
+BR-UP-088 Flight data is used only for flights on the booking or given by the guest, and only for trip services; if no flight data is available, the guest's stated arrival time is used - - - Fixed -
+BR-UP-089 When a flight change makes an accepted offer pointless (e.g. early check-in after a long delay), the offer is cancelled and refunded automatically - - - Fixed -
+Example (family journey). Flight lands in Goa at 06:40 on 20 December; the resort is 45 minutes away and check-in is at 14:00. The guest would arrive around 07:30, more than 3 hours early, so at A − 3 they're offered guaranteed early check-in (the room is free the night before), plus an arrival transfer. A 70% chance of rain that morning adds weight to the transfer. On 23 December (departure day) the return flight is at 19:30 (domestic, 120-minute buffer, 45 minutes' travel). The departure transfer pickup is 19:30 − 2:00 − 0:45 = 16:45. Checkout is at 11:00, so late checkout until 15:00 is offered at INR 2,500
+on the evening of 22 December. The next day's forecast is sunny, but no extra-night offer is made, because the family's flight is already booked.
+11. Data model, experimentation and screens
+11.1 Entities Entity Key fields offer_catalogue_item id (UO-xx), name, category, product, stages, time window, price source and rules, fulfilment system, cancellation terms, age and legal limits, images and copy per language, enabled per property, version relevance_rule signal, weight, applies to offers offer_instance booking, catalogue item, stage, touchpoint, channel, relevance, price (per night, taxes, total, currency), hold until, state (8.1), experiment arm, conversation or message ref offer_response offer_instance, response (accept, decline, ignore), consent record, time upsell_sale offer_instance, payment or room charge ref, fulfilment ref (PMS,
+outlet, supplier, booking version), delivered_at, refund ref suppression_log booking, offer, reason (eligibility rule) experiment name, hypothesis, arms, allocation %, offers or price rules affected, start and end, success metric, guardrail metrics
+11.2 Experimentation ID Rule Parameter Default Options / range On/Off Scope
+BR-UP-070 Experiments can vary offer choice, copy, timing or price (within
+BR-UP-049 and upgrade factor ranges); each has a hypothesis, arms, allocation and a success metric - - - Toggle Tenant
+BR-UP-071 A holdout group gets no offers, to measure true incremental revenue experiment .holdout_p ct 5% 0–20% Toggle Tenant
+BR-UP-072 Every experiment has guardrail metrics (opt-out rate, satisfaction, complaints); experiment .guardrail s Opt-out +50% vs control; Any Always on Tenant ID Rule Parameter Default Options / range On/Off Scope breaching a guardrail stops the experiment automatically satisfaction −0.3
+BR-UP-073 A booking stays in the same arm for the whole stay; guests in the same booking see the same arm - - - Fixed -
+11.3 Screens ID Screen Users Main elements W-UP-01 Offer catalogue Revenue manager Offers with stages, windows, prices, terms, images, copy per language; enable per property W-UP-02 Rules Revenue manager, compliance Eligibility, consent per market, frequency caps, relevance weights, upgrade factors W-UP-03 Preview Revenue manager Pick a booking and stage: see which offers would show, which are suppressed and why W-UP-04 Performance Revenue, management KPIs (section 13) by offer, stage, channel, property, experiment W-UP-05 Experiments Revenue manager Create, monitor, stop; results with confidence
+intervals and guardrails W-UP-06 Fulfilment queue Front office, outlets Sold upsells due today: upgrades to assign, early arrivals, late checkouts, celebrations, transfers
+12. Exception scenarios ID Scenario System behaviour Rules EX-UP-001 Guest complains at 10:00; A − 3 message with offers due at 10:00 Message goes without offers
+BR-UP-011 EX-UP-002 Guest's flight cancelled (disruption case open) All offers suspended; resume 24 h after resolution
+BR-UP-011, 012 EX-UP-003 Last sea-view room sold on another channel while the guest is paying Payment not completed (or refunded); guest told and offered another room type if available
+BR-UP-021, 064 ID Scenario System behaviour Rules EX-UP-004 Upgrade sold but, on arrival, the room is out of order Same or better room given; if not possible, full refund + goodwill
+BR-UP-064 EX-UP-005 Guest accepts on a call but doesn't pay before the hold ends Offer expires; inventory released
+BR-UP-047 EX-UP-006 Guest declined the spa offer at A − 7 Not shown again at A − 3 or in stay unless asked
+BR-UP-029 EX-UP-007 Guest under 18 in the party asks to book spa Spa offers not shown to minors; adult booking required
+BR-UP-022 EX-UP-008 Breakfast already in the rate Breakfast offer suppressed
+BR-UP-023 EX-UP-009 Loyalty tier includes a free upgrade Free upgrade applied; paid offer is for the next category up
+BR-UP-024 EX-UP-010 Booking came from an OTA whose contract forbids direct offers No offers
+BR-UP-015 EX-UP-011 Guest replies STOP to an offer message No more offers; marketing consent removed; booking messages continue
+BR-UP-019 EX-UP-012 Early check-in sold as a request, room not ready until 15:00 Not charged; guest told
+BR-UP-063 EX-UP-013 Experiment arm B has 60% more opt-outs than control Experiment stopped; all guests back to control
+BR-UP-072 EX-UP-014 Guest asks the concierge for towels while unhappy No offer made
+BR-UP-018 EX-UP-015 Insurance offer in a market without a licensed partner Not shown
+BR-UP-028
+13. KPIs and jobs KPI Formula Offer reach Bookings shown at least one offer ÷ eligible bookings × 100 Take rate Offers accepted and paid ÷ offers shown × 100, by offer, stage, channel KPI Formula Upsell revenue Σ paid upsells, by offer, stage, channel, property Revenue per booking Upsell revenue ÷ bookings (in holdout-adjusted form for incrementality) Incremental revenue Revenue per booking, offered vs holdout group Upgrade conversion Paid upgrades ÷ upgrade offers shown; average upgrade price vs full difference Fulfilment failure rate Paid upsells not delivered ÷ paid upsells × 100 Opt-out rate STOP or "no offers" ÷ guests shown offers × 100
+Satisfaction impact Feedback score, guests shown offers vs holdout Suppression reasons Count of offers suppressed by eligibility rule ID Job Trigger What it does
+UJ-01 Offer selection At each touchpoint send time Runs UP-C1 with live eligibility and availability
+UJ-02 Standalone offers Arrival day 09:00, departure eve 18:00, post-stay, in-stay moments Sends UP-01 to UP-04 where eligible
+UJ-03 Hold expiry Every 5 min Expires unpaid accepted offers; releases inventory
+UJ-04 Fulfilment On confirmation Books in PMS, outlet or supplier; daily fulfilment list (W-UP-06)
+UJ-05 Delivery check On arrival or service time Marks delivered; triggers refund if not (
+BR-UP-064)
+UJ-06 Experiment monitor Hourly Guardrail checks; stops failing experiments
+UJ-07 Weather and context Every 3 h Updates signals (rain, heat) for in-stay offers
+14. Acceptance criteria Thirty-eight criteria with concrete values; each EX-UP scenario in section 12 is also a test. The example booking is GBX7K2QM (Goa, 20–23 Dec, family of 3, deluxe room, breakfast rate) unless stated. Type: P = positive, N = negative, B = boundary. ID Covers Type Given When Then AC-UP-001
+BR-UP-010 N Booking pending_payment Pre-arrival touchpoint No offers AC-UP-002
+BR-UP-011 N Complaint opened 09:55 A − 3 message at 10:00 Sent without offers AC-UP-003
+BR-UP-012 B Disruption resolved 10:00, resume after 24 h Touchpoint at 09:59 / 10:00 next day No offers / offers allowed AC-UP-004
+BR-UP-013 B Rating 2 on day 0; pause 7 days Offer due day 6 / day 7 Suppressed / allowed AC-UP-005
+BR-UP-016, 017 P No marketing consent; market allows offers in booking messages Arrival day / A − 3
+UP-01 not sent / offer cards inside PA-02 sent AC-UP-006
+BR-UP-018 N Guest asks for towels Concierge reply No offer AC-UP-007
+BR-UP-020 B Upgrade window ends arrival day 10:00 Touchpoint at 10:00 / 10:01 Offered / not offered AC-UP-008
+BR-UP-021 B Protect 1 room Target type has 2 / 1 free Offered / not offered AC-UP-009
+BR-UP-022 N Spa minimum age 18 Requester aged 17 Spa not offered AC-UP-010
+BR-UP-023 N Breakfast in rate Pre-arrival Breakfast offer suppressed with reason AC-UP-011
+BR-UP-024 P Tier includes free upgrade A − 3 Free upgrade applied; paid offer for next category only AC-UP-012
+BR-UP-027 B Cap 2 offer messages a week 2nd / 3rd in the same week Sent / offers removed (message sent without them) ID Covers Type Given When Then AC-UP-013
+BR-UP-029 P Spa declined on 13 Dec; cool-off 14 days A − 3 and in stay Spa not shown again AC-UP-014
+BR-UP-029 P Transfer card shown twice, no response Next touchpoint Treated as declined AC-UP-015
+BR-UP-030 B Three eligible offers Pre-arrival call At most 2 read; third only on WhatsApp AC-UP-016
+BR-UP-044 N Offer relevance 1, minimum 2 Selection Not shown AC-UP-017
+BR-UP-042 P Romance bundle and dinner both eligible Selection Bundle shown; dinner suppressed AC-UP-018
+BR-UP-046 P Difference INR 3,500 a night, 3 nights, A − 3, 60% occupancy Price INR 1,900 a night; INR 6,726 total incl. taxes AC-UP-019
+BR-UP-046 P Same, arrival day Price INR 1,200 a night AC-UP-020
+BR-UP-046 P Same, target occupancy 90% Price 3,500 × 0.90 = INR 3,150 a night AC-UP-021
+BR-UP-047 B Shown 10:00, hold 24 h Guest accepts 09:59 / 10:01 next day Held price / re-priced AC-UP-022
+BR-UP-048 N Bundle components total INR 10,000 Admin sets bundle at INR 8,600 Rejected (needs ≤ INR 8,500) AC-UP-023
+BR-UP-060 N Guest says "ok" before hearing the price Call Agent reads price and terms, then asks again AC-UP-024
+BR-UP-061 P Pre-stay acceptance Payment link paid Confirmed in PMS;
+UP-05 sent AC-UP-025
+BR-UP-061 P In stay, folio accepts charges Spa accepted Charged to room; booked AC-UP-026
+BR-UP-064 P Upgrade can't be honoured on arrival - Full refund started;
+UP-06; goodwill task to duty manager AC-UP-027
+BR-UP-063 P Early check-in sold as request Room ready at 15:00 Not charged ID Covers Type Given When Then (after check-in time) AC-UP-028
+BR-UP-071 P Holdout 5% 1,000 bookings About 50 get no offers; revenue compared AC-UP-029
+BR-UP-072 P Arm B opt-out rate 60% above control Monitor Experiment stopped automatically AC-UP-030
+BR-UP-000 N UO-08 disabled at property Rainy afternoon No spa offer Weather and flight integrations ID Covers Type Given When Then AC-UP-031
+BR-UP-080, 082 B Rain threshold 60% Arrival-day chance of rain 59% / 60% No rain weight / transfer and indoor offers +2 AC-UP-032
+BR-UP-081 N Forecast window 5 days Rain forecast 6 days ahead Not used AC-UP-033
+BR-UP-083 P Severe-weather alert at the destination Next touchpoint No offers; disruption signal raised for confirmation AC-UP-034
+BR-UP-085 B Early-arrival threshold 3 h; 45 min airport travel; check-in 14:00 Landing 10:14 (arrives 10:59) / 10:16 (arrives 11:01) Early check-in offered / not offered AC-UP-035
+BR-UP-086 P Checkout 11:00; flight 19:30 domestic Departure eve Late checkout offered AC-UP-036
+BR-UP-087 P Flight 19:30, buffer 120 min, travel 45 min Transfer offer Pickup 16:45 AC-UP-037
+BR-UP-089 P Early check-in paid; flight delayed to 15:30 Delay received Early check-in cancelled and refunded; transfer re-timed AC-UP-038
+BR-UP-088 N Guest gave no flight number Pre-arrival Offers use the stated arrival time only

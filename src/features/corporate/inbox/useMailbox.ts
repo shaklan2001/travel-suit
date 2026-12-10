@@ -4,16 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DEMO_ARRIVAL_GAP_MS, demoMailboxMails, parseRawEmail } from "../../../data/demo-mailbox";
 import { MAX_PASTED_EMAIL_CHARACTERS } from "../../../data/corporate-desk";
 import {
+  automatedMailDecision,
   caseCodeFor,
   senderName,
   composeConversation,
   looksLikeTravelMail,
-  stripQuotedReply,
+  requestText,
   triageMail,
   type InboxMail,
   type MailDecision,
   type MailOutcome,
 } from "../../../data/inbox-triage";
+import { formatReceivedStamp } from "../../../data/mail-guards";
 import { decisionFromFleet, fleetFailureDecision, settledDecision } from "../../../data/live-triage";
 import type { FleetRun } from "../../../lib/fleet/types";
 import { clearMailbox, loadMailbox, saveMailbox } from "./mailbox-storage";
@@ -168,6 +170,10 @@ export function useMailbox() {
   const knownIds = useRef<string[]>([]);
   /** The inbox as it stands, so a new mail is read together with the earlier messages of its thread. */
   const itemsRef = useRef<InboxItem[]>([]);
+  /** Mail ids whose reply was already sent, so a second pass cannot send it again. */
+  const autoSentIds = useRef<Set<string>>(new Set());
+  /** Set once the send step exists. Receive runs before that step is declared. */
+  const finishDecisionRef = useRef<(mail: InboxMail, decision: MailDecision) => Promise<void>>(async () => undefined);
   /** Thread id to the Gmail history id the desk has read. The server skips threads that have not changed. */
   const threadHistory = useRef<Record<string, string>>({});
   const timers = useRef<number[]>([]);
@@ -225,15 +231,19 @@ export function useMailbox() {
 
   /** Real fleet first. Scripted triage only for non-travel mail or when the server has no fleet configured. */
   const decide = useCallback(
-    async (mail: InboxMail): Promise<MailDecision> => {
-      const latestBody = stripQuotedReply(mail.body);
-      if (fleetAvailable.current === false || !looksLikeTravelMail(mail.subject, latestBody)) {
+    async (mail: InboxMail, force = false): Promise<MailDecision> => {
+      const latestBody = requestText(mail.body);
+      // A recheck skips the local gate and asks the fleet again. The gate is what mislabelled a real request.
+      if (!force && mail.automated) {
+        return automatedMailDecision();
+      }
+      if (!force && (fleetAvailable.current === false || !looksLikeTravelMail(mail.subject, latestBody))) {
         return triageMail(mail);
       }
 
       const caseCode = caseCodeFor(mail.threadKey);
-      // Mails say "12 Oct" with no year, so the workers need the day it arrived to pick the right one.
-      const received = new Date(mail.receivedAt).toDateString();
+      // The clock is IST, so "tomorrow" just after midnight is the next Indian day, not the UTC day.
+      const received = formatReceivedStamp(mail.receivedAt);
       const earlier = itemsRef.current
         .filter((item) => item.mail.threadKey === mail.threadKey && item.mail.id !== mail.id)
         .map((item) => item.mail);
@@ -283,16 +293,7 @@ export function useMailbox() {
             if (generation.current !== forGeneration) {
               return;
             }
-            // A real inbox is never answered by itself: a reload re-reads recent mail and would send it twice.
-            const sent = sourceRef.current === "demo" ? autoSend(decision) : null;
-            updateItem(mail.id, (item) =>
-              item.decision === null
-                ? { ...item, decision, sent, resolution: sent && decision.outcome === "draft_ready" ? AUTO_SENT_RESOLUTION : item.resolution }
-                : item,
-            );
-            if (sent) {
-              showToast(`Anika replied to ${senderName(mail.from)}`);
-            }
+            void finishDecisionRef.current(mail, decision);
           });
         }, READING_BEAT_MS);
       }
@@ -564,6 +565,101 @@ export function useMailbox() {
     [showToast, updateItem],
   );
 
+  /**
+   * Records the fleet's decision and, when the reply is clean, sends it. On Gmail the mail really goes out.
+   * The demo inbox has no outbound mail, so there it only records the send. A reload never reaches this:
+   * a mail that already has a reply is restored from the cache and is not read again.
+   */
+  const finishDecision = useCallback(
+    async (mail: InboxMail, decision: MailDecision) => {
+      const planned = autoSend(decision);
+      if (!planned || sourceRef.current !== "gmail") {
+        updateItem(mail.id, (item) =>
+          item.decision === null
+            ? {
+                ...item,
+                decision,
+                sent: planned,
+                resolution: planned && decision.outcome === "draft_ready" ? AUTO_SENT_RESOLUTION : item.resolution,
+              }
+            : item,
+        );
+        if (planned) {
+          showToast(`Anika replied to ${senderName(mail.from)}`);
+        }
+        return;
+      }
+      if (autoSentIds.current.has(mail.id)) {
+        updateItem(mail.id, (item) => (item.decision === null ? { ...item, decision } : item));
+        return;
+      }
+      autoSentIds.current.add(mail.id);
+      const result = await postOutgoingMail({ kind: "reply", replyToMessageId: mail.id, body: planned.body });
+      if (!result.ok) {
+        autoSentIds.current.delete(mail.id);
+        updateItem(mail.id, (item) => ({ ...item, decision }));
+        if (result.message === SEND_ERROR_MESSAGES[401]) {
+          handleSignedOut();
+        } else {
+          showToast(`${result.message} The draft is still here.`);
+        }
+        return;
+      }
+      const outgoing: InboxMail = {
+        id: result.message.id,
+        threadKey: result.message.threadId,
+        from: mailboxAddress ?? "",
+        to: result.message.to,
+        cc: "",
+        subject: result.sent.subject ?? planned.subject ?? "",
+        receivedAt: result.sent.sentAt,
+        body: planned.body,
+        outgoing: true,
+      };
+      knownIds.current = [...knownIds.current, outgoing.id];
+      setItems((current) =>
+        sortNewestFirst([
+          newItem(outgoing, null, null),
+          ...current.map((item) =>
+            item.mail.id === mail.id
+              ? {
+                  ...item,
+                  decision,
+                  sent: { ...planned, sentAt: result.sent.sentAt },
+                  resolution: decision.outcome === "draft_ready" ? AUTO_SENT_RESOLUTION : item.resolution,
+                }
+              : item,
+          ),
+        ]),
+      );
+      showToast(`Anika replied to ${senderName(mail.from)}`);
+    },
+    [handleSignedOut, mailboxAddress, showToast, updateItem],
+  );
+  finishDecisionRef.current = finishDecision;
+
+  /** Reads one mail again. Used when a real request was left as "not travel". The fleet runs even if the local gate rejected it. */
+  const recheck = useCallback(
+    (id: string) => {
+      const mail = itemsRef.current.find((item) => item.mail.id === id)?.mail;
+      if (!mail) {
+        return;
+      }
+      updateItem(id, (item) => ({ ...item, decision: null, resolution: null, sent: null, approval: null }));
+      const forGeneration = generation.current;
+      void withFleetSlot(() => decide(mail, true)).then(async (decision) => {
+        if (generation.current !== forGeneration) {
+          return;
+        }
+        await finishDecisionRef.current(mail, decision);
+        if (decision.outcome === "not_travel") {
+          showToast("Checked again. Still not a travel request.");
+        }
+      });
+    },
+    [decide, showToast, updateItem, withFleetSlot],
+  );
+
   /** The human step on an exception. The case moves to Handled and records what the person did. */
   const resolve = useCallback(
     (id: string, resolution: string, toastText: string) => {
@@ -591,6 +687,7 @@ export function useMailbox() {
     markRead,
     toggleStar,
     resolve,
+    recheck,
     decideApproval,
   };
 }
@@ -606,7 +703,7 @@ const AUTO_SENT_RESOLUTION = "Reply sent automatically by Anika";
  * The desk answers on its own when the fleet has a clean reply and raised no exception: a quotation,
  * a clarifying question, a fare-change notice, a cancellation acknowledgement or the "sent for approval" note. Escalations, policy
  * blocks and the TravelOne ticketing handoff come back as "needs you" and are never sent. Only replies
- * from the live fleet are sent. The demo inbox has no outbound mail, so this records the send, not an email.
+ * from the live fleet are sent. On Gmail this reply is sent through the connected account. The demo inbox only records it.
  */
 function autoSend(decision: MailDecision): SentReply | null {
   if ((decision.outcome !== "draft_ready" && decision.outcome !== "awaiting_approval") || !decision.live || !decision.draftReply) {

@@ -1,0 +1,273 @@
+Travel & Hospitality Suite - BRD: Disruption & Rebooking
+1. Overview and scope When a flight is cancelled, a hotel can't honour a booking, or a storm closes an airport, every affected guest needs to know what happened and what their options are, quickly and before they find out at the airport or the front desk. Today this is a scramble: operations staff search bookings by hand, call guests one by one, and rebook and refund inconsistently. In a large disruption, phone lines jam and guests are left waiting. This BRD makes disruption handling a system workflow: detect, find everyone affected, contact them first, offer fair options under clear rules, and rebook or refund end to end.
+In scope
+• Disruption scenarios affecting hotel stays and travel packages, before and during the stay or trip (section 4).
+• Detection from the core booking platform, suppliers, the PMS, and events declared by operations.
+• Impact assessment: which bookings, travellers and components are affected, including knock-on effects (a cancelled flight affects the transfer and the hotel's first night).
+• Rebooking workflow: alternatives found and offered (or applied automatically within rules), guest consent, execution with PMS and suppliers, knock-on changes.
+• Refund workflow: full or partial refunds, credit vouchers, timing, and recovery from suppliers.
+• Duty of care: help for stranded travellers on packages (accommodation, meals, transport) within configured limits.
+• Mass disruption mode for large events: prioritisation, bulk outreach, waivers.
+• Communications: proactive WhatsApp messages and AI calls, guest self-service choice of options, staff alerts. Dependencies Needs From Bookings, items, policy snapshots, payments, refunds, waiver events (
+BR-BK-087, 088) Booking Management BRD Core-platform events: schedule changes, cancellations, status (IP-02 to IP-05) Booking Management BRD 11.5 Supplier events: declines, cancellations, schedule changes (BK-C9) Booking Management BRD Arrival details, transfers, readiness Pre-Arrival BRD In-stay requests, escalation ladder, staff app and WhatsApp staff number AI Concierge BRD Needs From Voice agent, WhatsApp, campaigns, scheduler Vibrium platform •
+BR-DR-000 The module is enabled per tenant, with each scenario type switchable per property and package product (disruption.enabled, disruption.scenarios).
+2. Research summary What disrupts trips and stays
+• Air travel: flight cancellations, long delays, schedule changes (often weeks ahead), missed connections, and airport closures. Airlines rebook or refund passengers on their own flights, but the hotel nights, transfers and activities built around those flights don't move by themselves.
+• Hotels: overbooking (the hotel "walks" a guest to another hotel), rooms out of order (flood, power, renovation), full closure (disaster, licence, health issue).
+• Ground services: transfer or tour supplier cancels, no-shows, or goes out of business.
+• Wider events: storms, floods, earthquakes, strikes, civil unrest, pandemics or travel bans, often affecting many bookings at once. What guests expect
+• To hear first from the provider, not discover it at the airport.
+• Clear options: move dates, a similar alternative, or a refund, with any cost difference explained.
+• Fast refunds when they choose one, and help on the spot if they're stranded. Regulatory context (examples; confirm per market)
+• EU and UK package travel rules make the package organiser responsible for the whole package. If a significant part can't be delivered, the organiser must offer suitable alternatives at no extra cost or a price reduction, give a full refund if the traveller terminates because of a significant change, assist travellers in difficulty, and refund within set time limits (14 days in the EU directive).
+• Air passenger rights (e.g. EU261, and similar rules in the UK, India and other countries) put care and compensation duties on airlines for cancellations and long delays. A package seller should point travellers to these rights, not pay them itself.
+• Consumer law in many markets requires refunds for services not provided because of the seller's or supplier's failure. Pain points this BRD addresses Pain today Response Affected bookings found by hand Automatic impact assessment from events Guests learn of problems late Proactive WhatsApp + AI call within minutes Inconsistent offers by different agents Rule-based options per scenario Pain today Response Knock-on components forgotten (hotel night after a cancelled flight) Dependency map moves or cancels linked components Phone lines jammed in big events Mass disruption mode: prioritised bulk outreach;
+self-service choice on WhatsApp Refunds slow, waiting on suppliers Guest refund on the client's timeline; supplier recovery tracked separately Stranded travellers improvising Duty-of-care entitlements arranged and paid within limits
+3. Personas Persona Goal Surface Guest / traveller Know what happened, choose an option, get rebooked or refunded fast; get help if stranded WhatsApp, AI call, booking page Disruption manager (operations lead) Declare events, see impact, approve exceptions, steer mass disruptions Disruption console Operations agent Work the queue of cases needing a human; deal with suppliers Disruption console, staff app Hotel front office / duty manager Handle walks and room problems; arrange alternative hotels Staff app, console Finance Track refunds paid, supplier recoveries, duty-of-care costs Console, reports
+Supplier (airline, hotel, transfer, tour) Report changes; confirm alternatives; refund API, email, portal
+4. Disruption scenario catalogue Each scenario has an ID, how it's detected, what it typically affects, the default options offered, and a starting severity (section 5.2). The catalogue is configuration: scenarios, options and severities can be changed per property, package product and market.
+4.1 Air travel (packages) ID Scenario Detected from Typically affects Default options Start severity
+DS-01 Flight cancelled by the airline before departure Core platform
+IP-03/IP-04, supplier event (BK-C9) Flight; first hotel night; arrival transfer; day-1 activities Accept the airline's rebooked flight (other components adjusted); alternative flight; full refund of the package or of affected parts S2, S1 within 24 h
+DS-02 Flight schedule change
+IP-02, BK-C9 Transfers, hotel arrival or departure nights Change within tolerance: auto-adjust and inform. Significant change (over N hours or a day change): accept with adjustments, alternative, or cancel free S4 (minor) / S3
+DS-03 Flight delayed on the day
+IP-04, IP-05 Arrival transfer, late arrival at hotel, same-day activity Re-time transfer, protect hotel from no-show, move activity if possible S2, S1 if over 4 h
+DS-04 Missed connection
+IP-05, traveller report Onward flights, hotel night, transfers Airline rebooking + adjust components; overnight duty of care if stranded S1
+DS-05 Airport closure or air traffic disruption (weather, strike) Operations declares event; flight status feeds Many bookings Mass disruption mode (5.4); waiver; rebook or refund S1 (mass)
+4.2 Hotel ID Scenario Detected from Typically affects Default options Start severity
+DS-06 Hotel overbooked (guest must be "walked") PMS forecast, front office Stay nights Equal or better nearby hotel at the client's cost, transport there, return when a room frees up (optional), no penalty, goodwill gesture S1 on arrival day, S2 earlier ID Scenario Detected from Typically affects Default options Start severity
+DS-07 Booked room type unavailable PMS Stay Free upgrade; or lower room type with price difference refunded and guest consent S3
+DS-08 Room out of order or included facility closed (pool, restaurant, spa in a package) PMS, staff Stay or included services Room move; partial refund for the missing included service; free cancellation if the closure is significant for the guest S2 / S3
+DS-09 Property closure (disaster, licence, health, renovation) Operations declares All stays in the date range Relocation to sister or partner hotel, or cancellation with full refund S1 / S2
+4.3 Ground services and suppliers ID Scenario Detected from Typically affects Default options Start severity
+DS-10 Transfer cancelled or driver no-show Supplier event, concierge (IN-H01) Transfer Alternative transfer or taxi at the client's cost S1 on the day
+DS-11 Activity or tour cancelled by supplier Supplier event Activity Another date, a similar activity, or refund of that component S3, S2 within 72 h
+DS-12 Supplier failure (insolvency, contract ends) Operations declares All components from that supplier Replace with another supplier at no extra cost, or refund those components S2
+4.4 Wider events and guest-reported ID Scenario Detected from Typically affects Default options Start severity
+DS-13 Natural disaster, civil unrest, official travel advisory at destination Operations declares, with Upcoming and in-destination bookings Waiver (Booking BRD
+BR-BK-088): free postpone or cancel; S1 ID Scenario Detected from Typically affects Default options Start severity destination and dates in-destination: duty of care, early return
+DS-14 Travel ban, border closure, health restriction Operations declares Travellers of affected nationalities or routes Free postpone or cancel; information on official sources S1 / S2
+DS-15 Local transport strike Operations declares Transfers, activities Alternative transport; reschedule activities S2
+DS-16 Guest's own travel disrupted outside our booking (e.g. their own flight cancelled) Guest via concierge Stay dates Change or cancel under normal policy, with an optional goodwill waiver up to a limit S3
+5. Disruption lifecycle, severity and states
+5.1 Lifecycle Every disruption becomes an event (what happened), which creates one case per affected booking (what we do about it for that guest).
+5.2 Severity and priority Severity Meaning First contact within Contact by S1 Critical Guest travelling or starting within 24 h; stranded; safety concern; mass event 15 min AI call + WhatsApp; human for stranded or safety S2 High Start within 72 h, or significant change 1 h WhatsApp + AI call S3 Medium Start later; options can wait for the guest 24 h WhatsApp, AI call if no reply in 24 h ￼ Severity Meaning First contact within Contact by S4 Low Minor change auto-handled 24 h (inform only) WhatsApp Within a severity, cases are worked in priority order: travellers already in destination, then by departure
+or arrival time, then VIP, families with children, travellers needing special assistance.
+5.3 Case states State Meaning detected Case created from an event assessing Impact and options being worked out auto_resolved Fixed by rule; guest informed options_sent Guest has options and a reply deadline in_queue Needs an operations agent guest_decided Guest chose an option executing Rebooking or refund in progress with PMS and suppliers awaiting_supplier Waiting for a supplier confirmation resolved New arrangements confirmed or refund issued; guest told closed Resolved and any supplier recovery recorded no_action Guest kept the changed arrangement unchanged (e.g. accepted a new flight time with no knock-ons)
+5.4 Mass disruption mode When one event affects more than N bookings, or the disruption manager declares it, the system switches to mass mode:
+• Waiver rules for the event apply automatically (
+BR-BK-088).
+• Outreach goes in priority waves (5.2) using AI calls and WhatsApp campaigns at the configured concurrency, so the guests who need help first are reached first.
+• Guests choose from options on WhatsApp themselves; only exceptions go to agents.
+• The inbound AI agent recognises callers affected by the event and goes straight to their options.
+• A live event dashboard shows reached, decided, rebooked, refunded, stranded and pending counts.
+6. Configurable rules: detection, impact, severity and mass disruption Rule tables use the same format as the other suite BRDs: Toggle, Always on or Fixed; the most specific scope wins (tenant → market → property or package → scenario). ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-010 Signals from trusted sources (core booking platform, supplier APIs, PMS) create events automatically; signals from email, staff reports or news need a disruption manager to confirm detection. trusted_so urces Core platform, supplier API, PMS Any list Always on Tenant
+BR-DR-011 One event per real-world disruption: signals are merged on flight number + date, property + dates, or supplier + dates - - - Fixed -
+BR-DR-012 Flight time changes: up to N minutes and same day = minor (auto-adjust and inform); up to M minutes = moderate (auto-adjust, inform, guest may change free on request); above M or a day change = significant (options) flight.ret ime_minor_min, flight.ret ime_signif icant_min 60, 180 0–240, 60–720 Always on Tenant
+BR-DR-013 Day-of-travel delays: transfers re-timed for any delay; delays over N minutes raise the case to S1 flight.del ay_s1_min 240 60–720 Always on Tenant
+BR-DR-014 Impact assessment follows the booking's dependency map: flight arrival → arrival transfer → first hotel night → same-day and next-day activities; departure flight → departure transfer → last night and late checkout. Every linked component is checked and a proposed adjustment computed - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-015 Event scope can be a flight, route, airport, destination, property, supplier or date range; travellers already in destination are flagged - - - Fixed -
+BR-DR-016 Case severity starts from the scenario default (section 4) and is raised by timing: start or travel within 24 h → S1; within 72 h → at least S2 severity.s 1_hours, severity.s 2_hours 24, 72 6–72, 24–168 Always on Tenant
+BR-DR-017 Work order within severity: in destination, then by time to departure or arrival, then VIP, families with children, special assistance priority.o rder As stated Any order Always on Tenant
+BR-DR-018 First-contact deadlines per severity (5.2); missing one alerts the disruption manager contact.sl a_min S1 15, S2 60, S3 1,440, S4 1,440 5–2,880 Always on Tenant
+BR-DR-019 Mass disruption mode starts automatically above N affected bookings in one event, or when declared mass.thres hold_booki ngs 50 10–1,00 0 Always on Tenant
+BR-DR-020 In mass mode, outreach runs in waves by priority at the configured concurrency of calls and messages mass.call_concurrenc y, mass.wave_size Platform capacity, 200 Any Always on Tenant
+BR-DR-021 An event declared with a waiver applies the Booking BRD waiver to every matching booking (
+BR-BK-088) - - - Fixed -
+BR-DR-022 An event closes when all its cases are resolved, closed or no_action; the disruption manager can't close it earlier without a reason - - - Fixed -
+7. Rebooking workflow and rules
+7.1 Workflow Step What happens
+1 Find alternatives for each affected component: same type, same or better quality, closest in time and place (7.2)
+2 Rank by least change for the guest, then quality, then cost
+3 Price each option: difference absorbed by the client for disruption-caused changes up to the cap; anything above goes to the disruption manager
+4 Decide: auto-apply when the rules allow (
+BR-DR-034); otherwise hold up to 3 options and offer them to the guest with a reply deadline
+5 Guest chooses on WhatsApp buttons, on the AI call, or asks for a person; no reply by the deadline → the scenario's default option
+6 Execute: book the new components first, then cancel the old ones (so there is never a gap), and adjust knock-on components
+7 Confirm: new booking version and voucher on WhatsApp and email; PMS and suppliers updated
+7.2 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-030 Alternatives must be the same or better: hotel same star rating or above and same room class or above within X km; flight same cabin, departure within ±N hours; activity same type rebook.hot el_radius_km, rebook.fli ght_window_h 5, 12 1–50, 2–48 Always on Market
+BR-DR-031 Ranking: least change in time and place for the guest, then quality, then cost - - - Fixed -
+BR-DR-032 For supplier- , property- or event-caused disruptions, the client absorbs price differences up to X% of the original component's sell rebook.abs orb_cap_pc t 30% (walks: no cap) 0–200% Always on Tenant, scenario ID Rule Parameter Default Options / range On/Off Scope price; above that, disruption manager approval
+BR-DR-033 Guest-caused changes are not disruptions; they follow Booking BRD policies (DS-16 may get a goodwill waiver up to a limit) goodwill.d s16_cap One night's rate Amount Toggle Property
+BR-DR-034 Auto-apply allowed only when there is no cost to the guest and no material change: re-timing transfers, noting late arrival, minor flight time knock-ons, room move in the same hotel. Everything else needs the guest's choice - - - Fixed -
+BR-DR-035 Offered options are held for the reply window, or for as long as the supplier allows if shorter (the guest is told) - - - Fixed -
+BR-DR-036 Reply deadline and default option on no reply: S1 30 min → top-ranked rebooking; S2 6 h → scenario default; S3 48 h → scenario default reply.dead line, reply.defa ult_option As stated; defaults per scenario (e.g. DS-01: accept airline's rebooked flight with adjustments ; DS-11: refund the activity) Per severity and scenario Always on Scenario
+BR-DR-037 Downgrades only with the guest's consent, with the price difference refunded - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-038 Postpone: new dates within N months with no change fee; price difference absorbed up to the cap, or the original value kept as a credit voucher postpone.w indow_mont hs 12 1–24 Toggle Tenant
+BR-DR-039 New components are booked before the old ones are cancelled; if an old cancellation fails, operations are alerted and the guest isn't charged twice - - - Fixed -
+BR-DR-040 Knock-on components are adjusted automatically under their supplier rules; costs caused by the disruption are absorbed by the client - - - Fixed -
+BR-DR-041 Hotel walk (DS-06): equal or better hotel within X km, paid by the client, with transport both ways; offer to return when a room frees up; goodwill gesture within the duty manager's authority (AI Concierge
+BR-CG-046); PMS marks the booking walked walk.radiu s_km 5 1–20 Always on Property
+BR-DR-042 Every rebooking creates a new booking version (Booking BRD
+BR-BK-070) and sends a new voucher - - - Fixed -
+7.3 Examples
+Example 1 - cancelled flight (DS-01), airline rebooks next day. Package Delhi → Dubai, 12–18 March, 2 adults. The 12 March flight is cancelled; the airline rebooks on 13 March, 09:30, arriving 11:45. Impact: Component Proposed adjustment Arrival transfer 12 Mar Moved to 13 Mar, 12:30 pickup Hotel night 12 Mar Released; hotel's no-show waived; night refunded (section 8, example 2) Desert safari 13 Mar Moved to 14 Mar (supplier availability confirmed) Rest of trip Unchanged The traveller is called within 1 hour (S2) and offered: (A) accept this plan; (B) an alternative flight on 12 March at 21:50 with another airline, if the client absorbs the fare difference within the cap; (C) cancel
+the whole package with a full refund. They choose A on WhatsApp, and everything is executed and confirmed with a new voucher.
+Example 2 - hotel walk (DS-06). On arrival day the resort is oversold by 2 rooms. Two guests arriving latest with no special requests are selected and called by the duty manager in the morning. Each is moved to a 5-star hotel 3 km away for the first night at the client's cost, with a car both ways, and returns to the resort the next day with a room upgrade as the goodwill gesture.
+8. Refund workflow and rules
+8.1 Workflow Step What happens
+1 Entitlement: work out what the guest is owed from the scenario and the guest's choice (full package, affected components, price reduction)
+2 Compute: sell value of affected, unused components, including their share of the package margin and taxes (8.3)
+3 Offer: refund to original payment method, or credit voucher with bonus (Booking BRD
+BR-BK-086), shown with the breakdown
+4 Pay: refund initiated on the client's timeline, not waiting for suppliers
+5 Recover: claims raised to suppliers for their net cost; tracked separately from the guest
+6 Confirm: guest told amount, method and expected arrival; G-13 (Booking BRD) when completed
+8.2 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-050 Disruptions caused by suppliers, properties or declared events give a refund of affected parts with no cancellation penalty. A significant change to a package lets the traveller end the whole package with a full refund - - - Fixed -
+BR-DR-051 If the rest of a package can't reasonably be used without the affected part (e.g. no way to reach the destination), the whole package is refundable - - - Fixed -
+BR-DR-052 Refund of a component = its sell value: net cost plus its pro-rata share of the package margin, plus its taxes - - - Fixed -
+BR-DR-053 Components already used are not refunded - - - Fixed -
+BR-DR-054 Diminished service (an included facility closed, a lower room with consent): a price reduction of X% of the affected nights' sell value per affected day, or the room-rate difference reduction. facility_p ct_per_day 5% 0–50% Always on Property
+BR-DR-055 Refunds are initiated within N business days of the guest's decision and completed within M days, whether or not the supplier has refunded the client refund.ini tiate_days , refund.com plete_max_days 1, 14 0–5, 7–30 Always on Market
+BR-DR-056 Refund to the original payment method; the guest may instead take a credit voucher worth the Booking BRD bonus - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-057 Supplier recovery claims are raised for the supplier's net cost of each refunded component and tracked to settlement; they never delay or reduce the guest's refund - - - Fixed -
+BR-DR-058 Flight ticket refunds that airlines pay back to the client are passed through; if the client refunds the guest first, the airline refund is matched to it when it arrives refund.fli ght_pay_fi rst Client pays first Client first, wait for airline Always on Tenant
+BR-DR-059 Refunds outside the standard rules (above entitlement, goodwill) need disruption manager approval - - - Fixed -
+8.3 Computations Package from the Booking BRD (paid in full, EUR): flights €900, hotel 4 nights €1,000 (€250 a night net), transfers €100 (2 × €50), activities €150, margin and service €250. Total €2,400. Components total €2,150, so the margin share is €250 ÷ €2,150 = 11.628% of each component's net cost.
+# Situation Computation Refund
+1 Outbound flight cancelled; airline can't fly them for 3 days; traveller ends the package (
+BR-DR-050, 051) Whole package €2,400, or voucher €2,640 (110%)
+2 Flight cancelled, airline rebooks next day; first hotel night unused (example 1 in 7.3) 1 night: €250 × 1.11628 €279.07
+3 Arrival transfer cancelled by supplier; traveller takes a taxi arranged by operations at no cost Transfer not used, taxi provided free €0 refund (service replaced)
+4 Resort pool closed for 2 of 4 days, pool listed as included 5% × €279.07 × 2 days €27.91
+5 Activity (€150 net) cancelled by supplier; traveller declines alternative date €150 × 1.11628 €167.44 The client's supplier recovery for example 5 is the activity's €150 net cost; the margin share (€17.44) is the client's own cost of the disruption.
+9. Duty of care and compensation When package travellers are stuck (a cancelled return flight, an overnight delay, an evacuation), the client arranges or pays for essentials within limits, as package travel rules expect of organisers in many markets. Hotel guests who are walked are covered by
+BR-DR-041. ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-070 A traveller is stranded when the disruption leaves them without onward travel or accommodation for the night, or with a delay over N hours at an airport care.stran ded_delay_h 5 2–12 Always on Market
+BR-DR-071 Accommodation for stranded travellers: same standard as booked or at least 3-star, within X km of the airport or current hotel, up to a cap per room per night; extending the current hotel stay is tried first care.hotel_cap, care.hotel_radius_km €150 per room per night, 15 Amount, 1–50 Always on Market
+BR-DR-072 Meals: up to a cap per person per meal window while stranded care.meal_cap, care.meal_window_h €20, 4 Amount, 2–8 Always on Market
+BR-DR-073 Transport between airport and accommodation is arranged (or reimbursed up to a cap) care.trans port_cap €50 per trip Amount Always on Market
+BR-DR-074 Operations arrange care where possible (booked through the booking engine and paid by the client); if the traveller arranges it themselves, receipts uploaded through a secure link are reimbursed up to the caps within N days care.reimb urse_days 7 1–30 Always on Tenant
+BR-DR-075 When an airline is responsible for care, the traveller is told what the airline should provide; the client covers gaps up to the caps and records them for recovery - - - Fixed - ID Rule Parameter Default Options / range On/Off Scope
+BR-DR-076 Travellers needing special assistance (reduced mobility, medical needs, families with infants, unaccompanied minors) get a human contact within 15 minutes and are not left to self-service - - - Fixed -
+BR-DR-077 Statutory passenger compensation (e.g. under EU261 or similar rules) is the airline's; the system tells eligible travellers about their rights where configured and never promises an amount care.passe nger_right s_info Per market On/Off and text per market Toggle Market
+BR-DR-078 Goodwill compensation (credits, upgrades, vouchers) follows the recovery authority limits of the AI Concierge BRD (
+BR-CG-046); the AI never offers it - - - Fixed -
+BR-DR-079 Evacuation or early return (DS-13): operations coordinate with suppliers and authorities; travellers get priority contact, and costs above caps need disruption manager approval - - - Fixed -
+Example. The return flight Dubai → Delhi on 18 March is cancelled; the airline rebooks for 19 March, 09:00. The traveller is stranded overnight. Operations extend the current hotel by one night (€140 for the room, under the €150 cap), add dinner and breakfast (2 travellers × 2 meal windows × up to €20 = up to €80), and move the departure transfer to 19 March, 06:00. The traveller is told on WhatsApp within 15 minutes (S1), and also that the airline may owe them care or compensation under its own rules.
+10. Communications Disruption messages are booking-critical, so they go regardless of marketing consent and are exempt from quiet hours for S1 cases (Booking BRD
+BR-BK-101). All other communication rules apply: AI disclosure, recording notice, caller verification and payment links on WhatsApp. The AI states only facts from the event and booking records, never speculates about causes, and never promises what the rules don't allow.
+10.1 When messages and calls go out ID When Channel Severity
+DR-01 Case needs a guest decision WhatsApp with option buttons + AI call (S1, S2) S1–S3
+DR-02 Case auto-resolved WhatsApp S4, and auto-adju sted S2–S3 knock-ons
+DR-03 Reply deadline approaching (half-time and 15 min before) WhatsApp; AI call at 15 min for S1–S2 S1–S3
+DR-04 Rebooking confirmed WhatsApp + email with new voucher All
+DR-05 Refund or voucher confirmed WhatsApp + email All
+DR-06 Care arranged for a stranded traveller WhatsApp + AI call S1
+DR-07 Case with operations, no decision yet WhatsApp at contact deadline and every 2 h (S1) or 12 h (S2) S1–S2
+DR-08 Mass event notice (first contact before individual options are ready) WhatsApp campaign Mass
+DR-09 Receipt upload for self-arranged care WhatsApp with secure link S1
+10.2 WhatsApp templates (English; translated per language) ID Template Body Buttons
+DR-01 dr_options Important update on booking {{1}}: {{2}}. Your options: A) {{3}} B) {{4}} C) {{5}}. Please choose by {{6}}; otherwise we'll go ahead with {{7}}. A · B · C · Talk to someone
+DR-02 dr_auto_adjusted Update on booking {{1}}: {{2}}. We've already adjusted {{3}}; nothing else changes and there's no cost to you. View booking
+DR-03 dr_options_reminder Reminder: please choose an option for booking {{1}} by {{2}}, or we'll go ahead with {{3}}. A · B · C · Talk to someone
+DR-04 dr_rebooked You're all set. Booking {{1}} is updated: {{2}}. Your new voucher is attached. View voucher ID Template Body Buttons
+DR-05 dr_refund Your refund of {{1}} {{2}} for booking {{3}} has been started to {{4}}. It should arrive within {{5}} days. View details
+DR-06 dr_care We've arranged {{1}} for tonight: {{2}}. Transport: {{3}}. Meals: up to {{4}} per person. Your new flight is {{5}}. Directions · Call us
+DR-07 dr_working We're still working on booking {{1}}: {{2}}. Next update by {{3}}. Talk to someone
+DR-08 dr_event {{1}} is affecting travel {{2}}. If your booking is affected, we'll contact you with your options by {{3}}. No need to call; you can reply here. My booking
+DR-09 dr_receipts Please upload receipts for {{1}} here, and we'll reimburse up to {{2}} within {{3}} days: {{4}} Upload Filled example (DR-01): Important update on booking GBQ4M7XT: your flight to Dubai on 12 March has been cancelled by the airline. Your options: A) Keep the airline's new flight on 13 March at 09:30; we'll move your transfer and safari and refund the unused hotel night. B) Fly on 12 March at 21:50 with another airline at no extra cost. C) Cancel the whole trip with a full refund. Please choose by 10 March, 18:00; otherwise we'll go ahead with A.
+10.3 AI call scripts Every call opens with brand, AI disclosure, recording notice and identity verification (Booking BRD
+BR-BK-105, 106, 118).
+CALL-DR1 - Disruption options (outbound) Step Agent says Handling
+1 I'm calling with an important update on your trip to {destination} on {date}. Verify first 2 {event in one sentence, e.g. "Your flight on 12 March has been cancelled by the airline. "} I'm sorry for the disruption. Facts only
+3 Here's what we can do. Option A: {option}. Option B: {option}. Option C: {option}. There's no cost to you for any of these. Max 3 options; costs only if the rules say so
+4 Which would you prefer? You can also choose later on WhatsApp, until {deadline}. Choice → OPTION_CHOSEN; later → WILL_DECIDE; person → NEEDS_STAFF
+5 Thank you. I'll {action} now, and you'll get the confirmation on WhatsApp in a few minutes. -
+CALL-DR2 - Stranded traveller (outbound, S1) Step Agent says Handling
+1 I know your flight tonight has been cancelled. We're looking after you. Are you safe and still at the airport? Safety first; special needs → human now (
+BR-DR-076)
+2 We've booked {hotel} for tonight, {distance} from the airport. {Transport arrangement}.
+DR-06 sent in parallel
+3 Your new flight is {flight, time}. We'll pick you up at {time}. -
+4 Meals are covered up to {cap} per person; keep the receipts and upload them with the link I'm sending.
+DR-09
+5 The airline may also owe you care or compensation under its own rules; details are in the message.
+BR-DR-077, no amounts promised
+CALL-DR3 - Inbound during an event When a caller's number matches an affected booking, the agent skips the menu: "I can see your booking for {date} is affected by {event}. Would you like to hear your options?" It then follows CALL-DR1 from step 3. If the options aren't ready yet, it says when they'll be ready and that the caller will be contacted, so they don't need to stay on hold.
+10.4 Staff alerts ID When To Content
+SA-01 Event needs confirmation Disruption manager Source, scope, estimated bookings affected; Confirm · Dismiss
+SA-02 Mass mode starts Disruption manager, operations team Event, counts by severity, live dashboard link
+SA-03 Case to operations queue Operations agents Booking, reason, deadline
+SA-04 Contact SLA missed Disruption manager Cases not yet contacted
+SA-05 Price difference above cap Disruption manager Option, amount over cap; Approve · Reject
+SA-06 Special-assistance traveller affected Operations agent on duty Contact now
+SA-07 Hotel walk needed Duty manager Guests and alternatives
+10.5 Dispositions Code Meaning Next action OPTION_CHOSEN Guest chose an option Execute WILL_DECIDE Guest will choose on WhatsApp DR-03 reminders DEFAULT_APPLIED No reply by deadline Default executed; DR-04 or
+DR-05 ACCEPTED_CHANGE Guest accepts a supplier's change with no action needed no_action REFUND_CHOSEN / VOUCHER_CHOSEN Refund or voucher Refund workflow STRANDED_CARE_ARRANGED Care in place Monitor until departure NEEDS_STAFF Wants a person or case is complex Operations queue SPECIAL_ASSISTANCE Special needs identified Human contact UNREACHABLE No answer after retries WhatsApp carries options; default applies at deadline VERIFICATION_FAILED Caller couldn't be verified No details given
+11. Integrations and APIs
+11.1 External systems System Direction What moves Core booking platform (Booking BRD IP-02 to IP-05, IP-07) Both Schedule changes, cancellations, flight status in; rebooked components written back Flight content (GDS, NDC or aggregator) Both Alternative flights, booking, ticketing, cancellation, refunds PMS Both Overbooking forecast, rooms out of order, closures in; walks, room moves, released nights out Partner hotels, transfer and activity suppliers Both Change and cancellation events in (BK-C9); alternatives, bookings, cancellations, refunds out Payment gateway Both Refunds out; status back Finance / ERP Out Refunds paid, duty-of-care costs, supplier recovery
+claims System Direction What moves WhatsApp, voice, campaigns Both Guest outreach and replies (Vibrium platform) Staff app and WhatsApp staff number (AI Concierge BRD) Both Alerts and tasks for operations and duty managers
+11.2 APIs ID Endpoint Purpose DR-C1 POST /v1/disruptions/events Create an event (from a feed or operations) with scenario, scope and times DR-C2 POST /v1/disruptions/events/{id}/confi rm · /close Confirm or close an event DR-C3 GET /v1/disruptions/events/{id}/impac t Affected bookings and cases, counts by severity and state DR-C4 GET /v1/disruptions/cases/{id} Case with impact, options, holds, decisions, actions DR-C5 POST /v1/disruptions/cases/{id}/decisi on Record the guest's choice (from WhatsApp, call or staff) DR-C6 POST /v1/disruptions/cases/{id}/care Arrange or record duty-of-care items DR-C7 POST /v1/disruptions/recoveries Supplier recovery claims and their settlement
+DR-C1 request (example) { "scenario": "DS-01" , "source": "CORE_PLATFORM" , "scope": { "type": "FLIGHT" , "flight": "XX123" , "date": "2026-03-12" , "from": "DEL" , "to": "DXB" }, "detail": { "status": "CANCELLED" , "rebooked_to": { "flight": "XX125" , "departure": "2026-03-13T09:30:00+05:30" , "arrival": "2026-03-13T11:45:00+04:00" } }, "reported_at": "2026-03-10T08:12:00+05:30" , "waiver": false } DR-C3 response (example) { "event_id": "evt_01JF2A" , "scenario": "DS-01" , "mass_mode": false, "bookings_affected": 14, "cases": { "S1": 0, "S2": 14, "S3": 0, "S4": 0 }, "states": { "options_sent": 9,
+"guest_decided": 3, "executing": 1, "resolved": 1 }, "in_destination": 0, "special_assistance": 1 }
+12. Data model, states and screens
+12.1 Entities Entity Key fields disruption_event scenario, source, scope (flight, route, airport, destination, property, supplier, dates), status (pending_confirmation, active, closed), waiver flag, mass mode flag, created_by, confirmed_by disruption_case event, booking, severity, priority rank, state (5.3), contact deadline, reply deadline, default option, assigned agent impact_item case, booking item, effect (cancelled, retimed, unusable, diminished), proposed adjustment option case, label, components to add or cancel, guest cost, client cost, holds and expiry, rank decision case, option chosen or default, channel, consent record, time
+care_item case, type (hotel, meal, transport), supplier, amount, arranged or reimbursed, receipt refs refund_line case, component, sell value, margin share, tax, amount, method, status recovery_claim supplier, component, net amount, status, settled amount Event states: pending_confirmation → active → closed. Case states: section 5.3.
+12.2 Screens ID Screen Users Main elements W-DR-01 Disruption board Disruption manager Active events, counts by severity and state, contact SLA timers, mass mode controls, declare event W-DR-02 Event detail Disruption manager, operations Scope, affected bookings (map and list), waves, waiver, bulk actions W-DR-03 Case workspace Operations agents Booking, impact items, options with costs, guest messages and calls, decision, execute, care, refunds ID Screen Users Main elements W-DR-04 Approvals Disruption manager Cost above cap, out-of-rule refunds, care above caps W-DR-05 Duty-of-care tracker Operations Stranded travellers, arrangements, receipts,
+reimbursements W-DR-06 Refunds and recoveries Finance Refunds due and paid, supplier claims and settlements W-DR-07 Settings Admin Scenario catalogue, thresholds, severities, reply deadlines, defaults, caps, templates
+13. Exception scenarios ID Scenario System behaviour Rules EX-DR-001 Same cancellation reported by the airline feed and a supplier email One event (merged)
+BR-DR-011 EX-DR-002 Supplier emails that an activity is "probably cancelled" Event pending confirmation by the disruption manager; no guest contact yet
+BR-DR-010 EX-DR-003 Flight retimed by 45 minutes Minor: transfer re-timed automatically; DR-02 sent
+BR-DR-012, 034 EX-DR-004 Flight retimed by 4 hours to the next day Significant: options sent (DR-01)
+BR-DR-012 EX-DR-005 Best alternative costs 45% more than the original (cap 30%) Disruption manager approval before it is offered
+BR-DR-032 EX-DR-006 Held alternative is released by the supplier before the guest replies Guest told; next option held and offered
+BR-DR-035 EX-DR-007 No reply by an S1 deadline Top-ranked rebooking applied;
+DR-04 sent
+BR-DR-036 EX-DR-008 Old component's cancellation fails after the new one is booked Operations alerted; guest not charged twice
+BR-DR-039 EX-DR-009 Only option is a lower room type Offered only with consent and the difference refunded
+BR-DR-037 ID Scenario System behaviour Rules EX-DR-010 Supplier hasn't refunded the client after 30 days Guest already refunded; recovery claim chased
+BR-DR-055, 057 EX-DR-011 Traveller arranges own hotel during a stranding, receipt €180 (cap €150) €150 reimbursed; above-cap needs approval
+BR-DR-071, 074 EX-DR-012 Wheelchair user among affected travellers Human contact within 15 minutes; not left to self-service
+BR-DR-076 EX-DR-013 600 bookings affected by an airport closure Mass mode; waves by priority;
+DR-08 notice first
+BR-DR-019, 020 EX-DR-014 Affected guest calls while options are still being prepared Told when options will be ready; no hold queue
+CALL-DR3 EX-DR-015 Guest chooses B on WhatsApp, then calls choosing C before execution Latest consented choice applies if execution hasn't started; otherwise staff decide
+BR-DR-036 EX-DR-016 Guest reports their own flight cancelled (not booked by us)
+DS-16: normal policy, goodwill waiver up to cap
+BR-DR-033 EX-DR-017 Pool closed for 2 days at a resort where it's included Price reduction offered (5% per day of the nights' sell value)
+BR-DR-054 EX-DR-018 Disruption manager tries to close an event with open cases Blocked unless a reason is entered
+BR-DR-022
+14. KPIs and jobs KPI Formula Time to first contact Median minutes from event to first guest contact, by severity; % within SLA Proactive contact rate Cases contacted before the guest contacted us ÷ cases × 100 Self-service resolution Cases resolved by the guest's choice on WhatsApp or AI call without an agent ÷ cases × 100 Time to resolution Median hours from event to case resolved KPI Formula Rebook vs refund mix Share of cases rebooked, refunded, vouchered, no action Retention Value kept as rebooking or voucher ÷ value affected × 100 Refund timeliness Refunds completed within the deadline ÷ refunds × 100
+Disruption cost Price differences absorbed + care + margin lost + goodwill, by event and scenario Supplier recovery rate Recovered ÷ claimed × 100 Guest satisfaction after disruption Feedback score on disrupted bookings vs normal ID Job Trigger What it does
+DJ-01 Event intake On signal Creates or merges events (
+BR-DR-010, 011)
+DJ-02 Impact assessment On event active Finds bookings, builds cases, severity, options
+DJ-03 Outreach On case ready; waves in mass mode
+DR-01/02/08, calls
+DJ-04 Contact SLA monitor Every minute Escalates missed contact deadlines (SA-04)
+DJ-05 Reply deadlines Every minute DR-03 reminders; default options at deadline
+DJ-06 Execution On decision Books, cancels, knock-ons; retries
+DJ-07 Refunds On decision; daily check Pays refunds; tracks completion; DR-05
+DJ-08 Recoveries Daily Raises and chases supplier claims
+DJ-09 Hold expiry Every minute Re-offers when a hold is released
+DJ-10 Event close Hourly Closes events whose cases are all closed
+15. Acceptance criteria Twenty-seven criteria with concrete values; each EX-DR scenario in section 13 is also a test. Computations use the EUR package in 8.3. Type: P = positive, N = negative, B = boundary. ID Covers Type Given When Then AC-DR-001
+BR-DR-011 P Airline feed and supplier email report the same cancelled flight Both received One event AC-DR-002
+BR-DR-010 N Signal from staff report Received Event pending_confirmation; no guest contact AC-DR-003
+BR-DR-012 B Thresholds 60 / 180 min Retime 60 / 61 / 180 / 181 min Minor / moderate / moderate / significant AC-DR-004
+BR-DR-013 B S1 delay threshold 240 min Delay 240 / 241 min Not raised / raised to S1 AC-DR-005
+BR-DR-016 B Scenario default S2 Departure in 23 h / 25 h S1 / S2 AC-DR-006
+BR-DR-018 P S1 case, contact SLA 15 min Not contacted at 15 min
+SA-04 to disruption manager AC-DR-007
+BR-DR-019 B Mass threshold 50 50 / 51 bookings affected Normal / mass mode AC-DR-008
+BR-DR-032 B Absorb cap 30% Alternative +30% / +31% Offered at no cost / approval needed AC-DR-009
+BR-DR-034, 037 P Room out of order Same-type room free in same hotel / only lower type Moved automatically,
+DR-02 / offered with consent and refund AC-DR-010
+BR-DR-036 P S1, reply deadline 30 min No reply Top-ranked rebooking applied; DR-04 AC-DR-011
+BR-DR-039 P Rebooking a flight Execution New flight ticketed before the old is cancelled AC-DR-012
+BR-DR-041 P Hotel oversold on arrival day Walk executed Equal or better hotel within 5 km and transport at client's cost; no penalty; PMS marked walked ID Covers Type Given When Then AC-DR-013 8.3 #1 P Traveller ends package after cancellation Refund €2,400, or voucher €2,640 AC-DR-014 8.3 #2,
+BR-DR-052 P One hotel night unused Refund €279.07 AC-DR-015 8.3 #4,
+BR-DR-054 P Included pool closed 2 days Reduction €27.91 AC-DR-016 8.3 #5 P Activity €150 net cancelled Refund and recovery Guest €167.44; supplier claim €150 AC-DR-017
+BR-DR-055 P Guest chooses refund on Monday Supplier hasn't refunded Refund initiated by Tuesday; completed within 14 days AC-DR-018
+BR-DR-053 N First 2 activities already done Package cancelled mid-trip for an event Used activities not refunded AC-DR-019
+BR-DR-070 B Stranded threshold 5 h Delay 5:00 / 5:01 Not stranded / stranded AC-DR-020
+BR-DR-071, 074 B Hotel cap €150 Arranged €140 / receipt €180 Paid / €150 reimbursed, rest needs approval AC-DR-021
+BR-DR-076 P Traveller with reduced mobility affected Case created Human contact within 15 min AC-DR-022
+BR-DR-077 N EU261-eligible cancellation Message to traveller Rights explained; no amount promised AC-DR-023 DR-01 P Options sent on WhatsApp Guest taps B Decision recorded with consent; executed; DR-04 AC-DR-024 EX-DR-0 15 P Guest chose B, then C by call before execution - C applied ID Covers Type Given When Then AC-DR-025 CALL-DR 3 P Affected guest calls in Call starts Agent recognises the booking and offers options directly AC-DR-026 Section 10 P S1 case at 23:30 guest time Outreach Sent immediately (quiet hours exempt) AC-DR-027
+BR-DR-000 N DS-11 disabled for a package product Activity cancelled by supplier No case created automatically; operations alerted

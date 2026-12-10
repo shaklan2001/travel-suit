@@ -22,6 +22,8 @@ interface MailViewProps {
   /** Resolves to an error message, or null when the mail was sent. */
   onSendReply: (id: string, body: string) => Promise<string | null>;
   onDecideApproval: (id: string, verdict: ManagerVerdict) => void;
+  /** Reads this mail again after it was left as not travel. */
+  onRecheck: (id: string) => void;
 }
 
 export function MailView({
@@ -36,6 +38,7 @@ export function MailView({
   onResolve,
   onSendReply,
   onDecideApproval,
+  onRecheck,
 }: MailViewProps) {
   const { mail, decision } = item;
   const outcome = outcomeOf(item);
@@ -74,7 +77,7 @@ export function MailView({
         </header>
 
         {decision ? (
-          <FleetCard item={item} decision={decision} onResolve={onResolve} onDecideApproval={onDecideApproval} />
+          <FleetCard item={item} decision={decision} onResolve={onResolve} onDecideApproval={onDecideApproval} onRecheck={onRecheck} />
         ) : mail.outgoing ? null : (
           <section className="gm-fleet reading">
             <p className="gm-fleet-title">
@@ -115,11 +118,13 @@ function FleetCard({
   decision,
   onResolve,
   onDecideApproval,
+  onRecheck,
 }: {
   item: InboxItem;
   decision: MailDecision;
   onResolve: (id: string, resolution: string, toastText: string) => void;
   onDecideApproval: (id: string, verdict: ManagerVerdict) => void;
+  onRecheck: (id: string) => void;
 }) {
   const steps = decision.live?.steps ?? decision.preview?.steps ?? [];
   const ranCount = steps.filter((step) => step.status === "ran").length || 1;
@@ -171,6 +176,11 @@ function FleetCard({
                 ? "Not a travel request. The mail is left as it is."
                 : "Handled end to end by the fleet."}
           </span>
+          {decision.outcome === "not_travel" ? (
+            <button type="button" className="gm-text-button" onClick={() => onRecheck(item.mail.id)}>
+              Recheck this mail
+            </button>
+          ) : null}
         </div>
       )}
 

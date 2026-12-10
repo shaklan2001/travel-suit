@@ -50,7 +50,7 @@ export function MissingProcess() {
     <main className="page">
       <header className="page-header">
         <h1>That process is not in the book</h1>
-        <p className="lede">The Travel Suite has six processes. Open Suite Home and pick one.</p>
+        <p className="lede">Open Suite Home and pick a process from the menu.</p>
       </header>
       <SuiteNavLink className="primary-button button-link" href="/home" end>
         Suite Home

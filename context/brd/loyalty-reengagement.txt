@@ -1,0 +1,266 @@
+Travel & Hospitality Suite — BRD: Loyalty & Re-engagement
+1. Overview and scope Winning a repeat booking costs far less than winning a new guest, yet most hotels and travel sellers stop talking to guests the day they check out, apart from generic newsletters. Loyalty points, if any, are a card nobody remembers. This BRD defines how the suite keeps the relationship going after the stay. It covers who the guest is (segments), what moments call for contact (triggers), how the loyalty programme rewards and recognises them (loyalty workflows), and how lapsed guests are won back (re-engagement), through WhatsApp and AI calls with strict limits so it never becomes spam.
+In scope
+• Customer segments: lifecycle stage, value, traveller type and preferences, recomputed automatically (section 4).
+• Engagement triggers: events and dates that start a contact: abandoned quotes, points expiring, tier milestones, birthdays, expected-return windows, lapsing (section 5).
+• Loyalty programme: enrollment, tiers, earning and redeeming points, benefits, expiry. Run here, or connected to the client's existing loyalty system (D-LR-01).
+• Loyalty workflows: points posting, redemption on WhatsApp and voice, tier evaluation, benefits fulfilment, missing-points claims, referrals, account merges (section 7).
+• Re-engagement workflows: quote recovery, post-stay sequence, expected-return nudges, win-back of lapsed guests (section 8).
+• Contact policy: one marketing contact budget shared with Upsell, consent, suppression (section 9).
+• Communications: WhatsApp messages, AI calls with scripts and dispositions (section 10). Dependencies Needs From Bookings, stays, spend, cancellations, payment links (
+BR-BK-047) Booking Management BRD Quotes and expired holds (G-18) Booking Management BRD Feedback scores, complaints, service recovery AI Concierge BRD Disruption cases and goodwill credits Disruption & Rebooking BRD Offer catalogue, eligibility and shared contact limits Upsell BRD Folio spend by outlet PMS Voice agent, WhatsApp, campaigns, scheduler Vibrium platform •
+BR-LR-000 The module is enabled per tenant; the loyalty programme (loyalty.enabled) and re-engagement (reengage.enabled) can be switched on separately, so a client with its own loyalty system can use re-engagement alone.
+2. Research summary What drives return visits
+• Recognition matters more than points for many guests: being remembered, preferences honoured, a tier benefit applied without asking.
+• Timely relevance: a reminder when a guest usually plans their next trip, a note before points expire, an offer tied to a past trip.
+• Easy redemption: points that can be used for something meaningful (a free night, an upgrade, part-payment) without friction.
+• Recovery: a guest whose problem was fixed well often becomes more loyal than one who had no problem; unresolved issues kill return intent. What goes wrong
+• Generic blasts to everyone; promotion fatigue and opt-outs.
+• Points earned but never used; members forget the programme exists.
+• Marketing to guests who just complained.
+• Tier rules that feel arbitrary; harsh downgrades that lose the best guests.
+• Separate teams sending upsell, loyalty and marketing messages without coordination, so one guest gets five messages in a week. Pain points this BRD addresses Pain today Response No view of who is loyal, lapsing or lost Automatic lifecycle and value segments Abandoned quotes never followed up Quote recovery workflow within a day Points forgotten and expiring Expiry reminders; redemption on WhatsApp and voice Lapsed guests contacted with generic offers, or not at all Win-back journeys using past trip data Too many uncoordinated messages One shared marketing contact budget with Upsell Promotions sent to unhappy guests Recovery first; marketing suppressed until resolved
+3. Personas Persona Goal Surface Guest (member or not) Be recognised, rewarded fairly, reminded only when useful WhatsApp, AI calls, booking page Loyalty / CRM manager Grow repeat stays and member engagement within budget Console: segments, triggers, programme rules, reports Revenue manager Fill low-demand dates with returning guests Segments, offers, campaigns Front office / guest relations Recognise members on arrival; apply benefits Arrivals board, PMS Finance Track points liability and redemption cost Reports Compliance / marketing Respect consent and contact limits Contact policy settings,
+opt-out reports
+4. Customer segments Every guest profile carries four kinds of segment, recomputed nightly from bookings, stays, spend, feedback and preferences. Segments drive triggers, offers and contact priority; they are never shown to the guest.
+4.1 Lifecycle stage ￼ Stage Definition (defaults) Prospect Has a quote, hold or enquiry; no completed stay First-time One completed stay or trip Repeat Two or more completed stays in the last 24 months Loyal Four or more completed stays in 24 months, or tier Gold or above At risk No new booking within 1.5 × the guest's usual gap between stays (or 12 months if they have only one stay) Lapsed 18 months or more since the last stay Churned 36 months or more since the last stay Overlay: Recovery needed. A guest with an unresolved complaint, or a last rating of 1–2, is flagged "recovery needed" whatever their stage. Marketing is suppressed until the issue is resolved (
+BR-LR-090).
+4.2 Value (RFM) Each guest gets a score of 1–5 on three measures, by quintile within the tenant's guest base: Measure Based on Recency (R) Days since last completed stay Frequency (F) Completed stays in the last 36 months Monetary (M) Net revenue (room + extras, excluding taxes) in the last 36 months Value bands: Top (R+F+M ≥ 13), High (10–12), Medium (7–9), Low (≤ 6). VIP is set by tier (Platinum), by Top band, or manually.
+4.3 Traveller type and preferences Segment Derived from Family Children on two or more of the last three bookings Couple Two adults, no children, mostly leisure dates Business Mostly weekday stays, corporate rates, short stays Group Group bookings Package traveller Bought packages; destinations travelled Preferences Stated (room, diet, occasions, interests) and observed (upsells bought, outlets used, months they travel)
+4.4 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-L
+R-01 0 Segments are recomputed nightly and on every completed stay, cancellation or rating — — — Fixed —
+BR-L
+R-01 1 Lifecycle thresholds as in 4.1 segment.li fecycle As stated Months and counts per stage Always on Tenant, brand
+BR-L
+R-01 2 Expected return window = 1.5 × the guest's median gap between stays (minimum 3 months); single-stay guests use 12 months segment.at_risk_fact or 1.5 1.1–3.0 Always on Tenant
+BR-L
+R-01 3 Profiles are matched across bookings by verified phone, email or loyalty number; possible duplicates go to a merge queue, never auto-merged — — — Fixed —
+BR-L
+R-01 4 Segments are internal; guests are never told their segment, and no segment uses protected characteristics (e.g. ethnicity, religion, health) — — — Fixed —
+5. Engagement triggers A trigger is an event or date that starts a contact. Each trigger says who it applies to, when it fires, the channel, what it offers, and whether it's service (about the guest's account or booking, no marketing consent needed) or marketing (needs consent and counts against the shared contact budget, section 9). ID Trigger Applies to Fires Channel Action Type
+ET-01 Quote or hold abandoned Prospects with a quote over the minimum value Next day 11:00; AI call at D + 2 for WhatsApp, AI call Same dates, price check, help to book (8.1) Marketing ID Trigger Applies to Fires Channel Action Type high-value quotes
+ET-02 Non-memb er completes a stay First-time guests not enrolled Day after checkout WhatsApp Invite to join; points for this stay credited retroactively if they join within N days Marketing
+ET-03 Points posted Members When points post after checkout or trip end WhatsApp Points earned, balance, what they can buy Service
+ET-04 Tier upgrade Members On qualification WhatsApp; AI call for Gold and above Congratulatio ns, new benefits Service
+ET-05 Close to next tier Members within N nights of the next tier, with M months left in the qualification year Monthly check WhatsApp Nights needed, suggested short stay Marketing
+ET-06 Points expiring Members with points expiring within 30 days 30 and 7 days before WhatsApp; AI call at 7 days if balance ≥ N Ways to use or extend points Service
+ET-07 Birthday Guests who shared date of birth with consent 14 days before WhatsApp Birthday stay offer or bonus points Marketing
+ET-08 Stay anniversary Guests 11 months after a stay at a property 11 months after checkout WhatsApp "Same time again?" with dates from last year Marketing ID Trigger Applies to Fires Channel Action Type
+ET-09 Expected return window At-risk guests (4.1) When the window opens WhatsApp; AI call for High and Top value Personalised offer based on their last trips (8.3) Marketing
+ET-10 Lapsed Lapsed guests Win-back sequence (8.4) WhatsApp, email, AI call for High and Top value Win-back offer Marketing
+ET-11 Seasonal relevance Guests who travelled in the same season before (e.g. families every December) 8 weeks before that season WhatsApp Season-releva nt offer Marketing
+ET-12 Watched dates price drop Guests who asked to be told When price drops by X% WhatsApp New price, book link Service (requested)
+ET-13 Benefit unused and expiring Members with an unused free-night or upgrade certificate 60 and 14 days before expiry WhatsApp How to use it Service
+ET-14 Referral rewarded Members whose referred friend completed a stay On completion WhatsApp Bonus points credited Service
+ET-15 Recovery completed Guests whose complaint was resolved 7 days after resolution, if satisfied WhatsApp Thank-you; welcome-bac k gesture within authority Service ID Rule Parameter Default Options / range On/Off Scope
+BR-L
+R-02 0 Each trigger can be switched on or off and its timing, audience and offer changed trigger.<i d> As in the table Per trigger Toggle each Tenant, brand
+BR-L
+R-02 1 Quote recovery only for quotes above a minimum value, and only once per quote trigger.et 01_min_val ue Equivalent of USD 100 Any Always on Tenant
+BR-L
+R-02 2 Tier-proximity nudge when within N nights of the next tier with at least M months left trigger.et 05_nights, trigger.et 05_months 3, 2 1–10, 1–6 Always on Tenant
+BR-L
+R-02 3 Points-expiry AI call only above a balance trigger.et 06_call_mi n_points 5,000 Any Always on Tenant
+BR-L
+R-02 4 Price-drop alert when the price for watched dates falls by X% or more trigger.et 12_drop_pc t 10% 5–50% Always on Tenant
+BR-L
+R-02 5 When several triggers fire for one guest on the same day, only the highest-priority one goes; priority order: service (ET-06, ET-13, ET-03, ET-04,
+ET-14, ET-15, ET-12) before marketing (ET-01, ET-09, ET-10,
+ET-05, ET-07, ET-08, ET-11,
+ET-02) trigger.pr iority As stated Any order Always on Tenant
+6. Loyalty programme rules These rules apply when the programme runs here. If the client has its own loyalty system, that system's rules apply, and this module reads balances, tiers and benefits from it and posts activity to it (section 11).
+6.1 Membership and tiers Tier Qualification (calendar year, default) Key benefits (default) Member Free to join Member rate (−5%), points, free Wi-Fi, WhatsApp concierge priority Silver 5 nights or 2 stays +25% bonus points, late checkout until 12:00 subject to availability Gold 20 nights +50% bonus points, room upgrade on arrival (subject to availability), late checkout until 14:00, welcome amenity Platinum 50 nights +100% bonus points, guaranteed upgrade one category (when booked 72 h ahead), late checkout until 16:00, breakfast for two, dedicated human contact
+6.2 Rules ID Rule Parameter Default Options / range On/Off Scope
+BR-L
+R-03 0 Enrollment by WhatsApp or call with consent, verified mobile and name; email optional. One account per person; duplicates go to the merge queue — — — Fixed —
+BR-L
+R-03 1 Retro-credit: a stay completed up to N days before joining earns points loyalty.re tro_days 30 0–180 Toggle Tenant
+BR-L
+R-03 2 Earn rates per 100 units of programme currency spent (excluding taxes): room revenue, extras (F&B, spa, upsells), packages (excluding flights) earn.rates Room 5, extras 5, packages 3 0–20 each Always on Brand
+BR-L
+R-03 3 Tier bonus applied to base points earn.tier_bonus_pct Silver 25%, Gold 50%, Platinum 100% 0–200% Always on Brand ID Rule Parameter Default Options / range On/Off Scope
+BR-L
+R-03 4 Points post after checkout (stays) or return date (packages), once the folio is closed and paid; each part rounds down to whole points earn.post_delay_h 24 0–168 Always on Tenant
+BR-L
+R-03 5 No points on: taxes, third-party bookings unless the contract allows, complimentary stays, and amounts refunded; points from a later-cancelled or refunded stay are reversed — — — Fixed —
+BR-L
+R-03 6 Redemption: 1 point = 1 unit of programme currency off a direct booking or extra; minimum N points; up to X% of a booking can be paid with points; free-night awards from a points chart where enabled burn.min_p oints, burn.max_p ct 1,000, 50% Any, 10–100 % Always on Brand
+BR-L
+R-03 7 Redeeming points needs an OTP sent to the member's verified mobile, entered on the WhatsApp payment page or read out to the AI agent — — — Fixed —
+BR-L
+R-03 8 Points expire N months after they're earned (oldest first); any earning or redemption does not reset older points points.exp iry_months 24 12–60 Always on Tenant
+BR-L
+R-03 9 Tier evaluation on 1 January for the coming year, and immediately when a member qualifies mid-year. Downgrade is at most one tier per year (soft landing) tier.soft_landing On On, Off Toggle Brand
+BR-L
+R-04 0 Benefits marked "subject to availability" are applied by the PMS on arrival when available; — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope guaranteed benefits are reserved at booking
+BR-L
+R-04 1 Referral: the referrer earns N bonus points when the referred friend completes a first stay; the friend gets a welcome bonus; capped per year referral.p oints, referral.a nnual_cap 1,000 each, 10 referrals Any Toggle Brand
+BR-L
+R-04 2 Manual adjustments (missing points, goodwill) need a reason; above N points need supervisor approval adjust.app roval_abov e 2,500 Any Always on Tenant
+6.3 Worked examples (programme currency INR) Earning. Gold member, 3-night stay: room revenue INR 33,500 and spa INR 6,000 (both excluding taxes). Part Computation Points Room base 33,500 ÷ 100 = 335 × 5 1,675 Spa base 6,000 ÷ 100 = 60 × 5 300 Gold bonus 50% (1,675 + 300) × 0.5 = 987.5 → round down 987 Total 2,962 Redeeming. Member has 4,200 points; next booking INR 18,000 (including taxes). Maximum with points = 50% = INR 9,000, so all 4,200 points can be used: INR 4,200 off, INR 13,800 paid by WhatsApp link. With only 900 points, below the 1,000 minimum, no redemption is offered.
+7. Loyalty workflows
+7.1 Enrollment Step What happens
+1 Offered at booking (voice or WhatsApp: "Would you like to join our free programme and earn points on this stay?"), after the first stay (ET-02), or when the guest asks the concierge
+2 Consent to programme terms and (separately, optional) to marketing messages; name and verified mobile; date of birth optional with consent (for ET-07) Step What happens
+3 Duplicate check (
+BR-LR-013); member number issued; welcome message with member rate and benefits
+4 Retro-credit of recent stays if within the window (
+BR-LR-031)
+7.2 Earning A cancellation or refund after posting reverses the points for the refunded amount (
+BR-LR-035). If the balance would go below zero, the member's next earnings are reduced instead.
+7.3 Redemption Step What happens
+1 During a booking (voice, WhatsApp, staff), a member with at least the minimum points is told their balance and asked if they want to use points
+2 Points value shown (up to the cap); remaining amount by WhatsApp payment link (Booking BRD
+BR-BK-047)
+3 OTP to the member's verified mobile; entered on the payment page or read out to the AI agent (
+BR-LR-037)
+4 Points deducted when the booking is confirmed; if the booking is cancelled, points are returned (with their original expiry dates) along with any cash refund under the booking's policy
+7.4 Tier evaluation and benefits Tier status is checked after each posting (upgrade at once) and on 1 January (renewal or soft-landing downgrade). Benefits are passed to the PMS and booking engine. Guaranteed benefits are reserved at booking; "subject to availability" benefits are applied on arrival and shown on the arrivals board (Pre-Arrival W-PA-01). On arrival day, the concierge's welcome message tells Gold and Platinum members which benefits are confirmed.
+7.5 Missing points and adjustments A member asks the concierge ("I didn't get points for my March stay"). The concierge checks for the stay on the profile: if it's eligible but unposted, it posts at once; if it's a third-party or ineligible booking, it ￼ explains why. Otherwise it creates a claim for the loyalty team (SLA 3 business days) and replies when it's decided. Manual adjustments follow
+BR-LR-042.
+7.6 Referral A member shares a personal referral link on WhatsApp; the friend books through it. When the friend's first stay completes, both receive bonus points (
+BR-LR-041) and ET-14 goes to the referrer. Self-referrals (same phone, email or payment card) are blocked.
+7.7 Account merge and closure Merges come from the duplicate queue after staff confirm (points, history and tier combined; the higher tier kept). On closure at the member's request, unredeemed points are forfeited after a warning, and data is handled under the privacy rules.
+8. Re-engagement workflows
+8.1 Quote recovery (ET-01) Step When What happens
+1 Next day, 11:00 WhatsApp: "Still thinking about {property} for {dates}? The room is still available at {price}. " with Book now (new quote and hold) and Different dates
+2 D + 2 (high-value quotes, with call consent) AI call: asks if they have questions, offers to hold again, answers policy questions 3 — Stops if the guest books, declines, or the dates pass. Never a third contact for the same quote The price shown is today's price (the original hold expired); if it has gone up, the message doesn't mention the old price.
+8.2 Post-stay sequence Day after checkout Message Notes +1 Feedback request (Booking BRD
+G-16) Already in the Booking BRD +1 to +2 Points posted (ET-03) or join invite (ET-02) One of the two +1, rating 4–5 Return visit offer (Upsell UP-04) Counts against the contact budget +7 after recovery ET-15 thank-you Only if the complaint was resolved and the guest is satisfied
+8.3 Expected-return nudge (ET-09) When an at-risk guest's expected return window opens, the system builds a personal offer: the same property or destination as before, in the same season, for the same party type. It takes the price from current rates and adds a member benefit (bonus points, or an upgrade if inventory allows). High and Top value guests with call consent get an AI call if the WhatsApp gets no reply in 5 days.
+Example. A family stayed in Goa in December 2025 and December 2024 (median gap 12 months, so the expected window is 18 months, opening in June 2027). If they haven't booked by then, they get: "Planning your December trip? Your favourite sea-view family rooms at Sea Breeze Goa are open for 20–27 Dec, with double points for members. " A December-holiday seasonal message (ET-11) may also go out in October 2026, before they are at risk.
+8.4 Win-back sequence (ET-10) ID Rule Parameter Default Options / range On/Off Scope
+BR-L
+R-05 0 Win-back offers are built from the guest's past trips: property or destination, season, party type, upsells bought — — — Fixed —
+BR-L
+R-05 1 Win-back offer value cap (discount or bonus points value) as % of the expected booking value, by value band winback.ma x_value_pc t Top 15%, High 10%, others 5% 0–30% Always on Tenant
+BR-L
+R-05 2 A win-back cycle runs at most N times before the guest is treated as churned winback.ma x_cycles 2 1–4 Always on Tenant
+BR-L
+R-05 3 Churned guests get at most one marketing message a year — — — Fixed —
+BR-L
+R-05 4 A guest who was lapsed and books again is marked "won back" for — — — Fixed — ￼ ID Rule Parameter Default Options / range On/Off Scope reporting, with the trigger and offer credited
+9. Contact policy and suppression One contact budget covers all marketing from Upsell and Loyalty & Re-engagement, so a guest is never hit by both modules separately. ID Rule Parameter Default Options / range On/Off Scope
+BR-L
+R-09 0 Marketing is suppressed while a guest is flagged "recovery needed" (4.1), has an open disruption case, or is in a stay with an open complaint — — — Fixed —
+BR-L
+R-09 1 Marketing messages need marketing consent per channel; marketing AI calls need call consent and are checked against national do-not-call registries (Booking BRD
+BR-BK-112) — — — Fixed —
+BR-L
+R-09 2 Shared marketing budget per guest across Upsell and this module: messages per 30 days and AI calls per 90 days contact.ma x_marketin g_msgs_30d , contact.ma x_marketin g_calls_90 d 4, 1 0–10, 0–3 Always on Tenant
+BR-L
+R-09 3 Service messages (ET-03, 04, 06, 12, 13, 14, 15) don't count against the budget but are themselves capped contact.ma x_service_msgs_7d 3 1–7 Always on Tenant
+BR-L
+R-09 4 Quiet hours and call windows in the guest's time zone (Booking BRD
+BR-BK-101); marketing calls only on weekdays 10:00–19:00 contact.ma rketing_ca ll_window Weekdays 10:00–19:0 0 Any Always on Market ID Rule Parameter Default Options / range On/Off Scope
+BR-L
+R-09 5 A STOP reply or opt-out removes marketing consent on that channel at once; service messages continue — — — Fixed —
+BR-L
+R-09 6 A holdout group per trigger receives nothing, to measure the trigger's true effect trigger.ho ldout_pct 5% 0–20% Toggle Tenant
+BR-L
+R-09 7 Guests in a current stay or trip get no re-engagement marketing (in-stay offers are Upsell's) — — — Fixed —
+10. Communications All messages are WhatsApp templates in the guest's language; calls use the AI voice agent with the suite's opening (brand, AI disclosure, recording notice, identity check). Points balances and tier details are given only to the verified member.
+10.1 WhatsApp templates Each message lists the event and conditions that trigger it, when it's sent (guest's local time, after quiet hours), and whether it's service or marketing (section 5). Every message also passes the suppression and budget checks in section 9 before it goes. ID Template Trigger (event and conditions) When sent Type Body Buttons
+ET-01 lr_quote_r ecovery A quote or hold expired without a booking; quote value ≥ minimum (
+BR-LR-021); no booking for those dates since; not already recovered once Next day, 11:00 Marketing Still thinking about {{1}} for {{2}}? It's still available at {{3}} {{4}} in total. Want me to hold it for you? Hold it · Different dates · No thanks
+ET-02 lr_join Stay completed (checkout); guest not a Day after checkout, 11:00, after Marketing Thanks for staying at {{1}}, {{2}}! Join free · Not now ID Template Trigger (event and conditions) When sent Type Body Buttons member; not invited in the last 12 months the feedback request Join our free programme and get {{3}} points for this stay, plus member rates next time.
+ET-03 lr_points_posted Points posting job credits points for a completed stay or trip (LJ-03) On posting; if in quiet hours, next 09:00 Service You earned {{1}} points for your stay at {{2}}. Balance: {{3}} points (worth {{4}} {{5}} off your next stay). See ways to use
+ET-04 lr_tier_up Posting takes the member over a tier threshold (LJ-04) On qualification ; quiet hours respected Service Congratulatio ns, {{1}}: you're now {{2}}! Your new benefits: {{3}}. See benefits
+ET-05 lr_tier_cl ose Monthly check: member is within 3 nights of the next tier with at least 2 months of the qualification year left (
+BR-LR-022) First Tuesday of the month, 11:00 Marketing You're {{1}} night(s) from {{2}} status this year. A short break before {{3}}? See dates
+ET-06 lr_points_expiring A points lot reaches 30 days, then 7 days, before expiry (LJ-05) 11:00 on each date Service {{1}} of your points expire on {{2}}. Use them for {{3}}, or earn any points before then to keep Use points · Remind me later ID Template Trigger (event and conditions) When sent Type Body Buttons your account active.
+ET-07 lr_birthda y Date of birth on file with consent; birthday in 14 days; no other marketing that week 14 days before, 10:00 Marketing Happy early birthday, {{1}}! Celebrate with us: {{2}} on stays between {{3}} and {{4}}. See offer
+ET-08 lr_anniver sary 11 months since checkout at a property; no booking made since 11 months after checkout, 11:00 Marketing A year ago you were at {{1}}. Same time again? {{2}} Check dates · No thanks
+ET-09 lr_persona l_offer Guest moves into At risk: their expected return window opens (
+BR-LR-012) Day the window opens, 11:00 Marketing {{1}}, planning {{2}}? {{3}} at {{4}} from {{5}} {{6}}, {{7}}. See offer · Not this time
+ET-11 lr_persona l_offer Season start is 8 weeks away, and the guest travelled in that season in at least one of the last two years 8 weeks before season start, 11:00 Marketing (same template, seasonal wording) See offer · Not this time
+ET-10 lr_winback Guest moves into Lapsed (18 months), then at the start of each win-back cycle (
+BR-LR-052) Week 0 of the cycle, 11:00 Marketing It's been a while, {{1}}. We'd love to welcome you back to {{2}}: {{3}} for stays until {{4}}. See offer · Stop messages
+ET-12 lr_price_d rop Guest asked to watch dates; current price is Within 1 hour of detection Service (requested) Good news: {{1}} for {{2}} is now {{3}} Book now ID Template Trigger (event and conditions) When sent Type Body Buttons 10% or more below the price when they asked (
+BR-LR-024) (LJ-06), quiet hours respected {{4}} (was {{5}}).
+ET-13 lr_benefit_expiring Unused free-night or upgrade certificate reaches 60, then 14, days before expiry 11:00 on each date Service Your {{1}} expires on {{2}}. Shall we help you use it? Use it
+ET-14 lr_referra l A referred friend's first stay completes and referral points post On posting Service {{1}} stayed with us thanks to you! {{2}} bonus points added. —
+ET-15 lr_recover y_thanks Complaint resolved and the guest answered "Yes" to the recovery follow-up (AI Concierge
+CG-08) 7 days after resolution, 11:00 Service Thank you for giving us the chance to put things right, {{1}}. {{2}} — Filled example (ET-09): Rohit, planning your December holidays? Sea-view family rooms at Sea Breeze Goa from INR 12,500 a night, with double points for members.
+10.2 AI call scripts
+CALL-LR1 — Quote recovery Trigger: ET-01 was sent and there's no booking or reply within 48 hours; the quote value is at or above the high-value threshold (trigger.et01_call_min_value, default USD 500 equivalent); call consent given; number not on a do-not-call registry; no marketing call to this guest in the last 90 days (
+BR-LR-092). When: day 2 after the quote expired, weekdays 10:00–19:00. Type: marketing. Step Agent says Handling
+1 You looked at {property} for {dates} on {day}. I'm calling to see if you had any questions or would like me to hold it. Verify first
+2 It's {price} in total including taxes, and you can cancel free until {deadline}. From a fresh quote
+3 Would you like me to hold it for 30 minutes and send the payment link? Yes → hold + link (HELD_LINK_SENT); different dates → search; no → NOT_INTERESTED
+CALL-LR2 — Points expiring Trigger: ET-06 at 7 days before expiry, with 5,000 or more points expiring (
+BR-LR-023); call consent given; the member hasn't used points since the 30-day message. When: the same day as the 7-day message, 11:00–19:00. Type: service (doesn't count against the marketing budget). Step Agent says Handling
+1 You have {points} points, worth {value}, and {expiring} of them expire on {date}. Verified member only
+2 You could use them for {suggestion, e.g. a night at your favourite property} or part of a future stay. Would you like help booking? Yes → booking flow with points (7.3); later → WILL_USE
+CALL-LR3 — Win-back or expected return Trigger: either ET-09 sent with no reply or booking within 5 days, or ET-10 at week 3 of a win-back cycle after the email; guest's value band is High or Top; marketing and call consent given; not on a do-not-call registry; no recovery flag; no marketing call in the last 90 days. When: weekdays 10:00–19:00. Type: marketing. Step Agent says Handling
+1 We haven't seen you since your stay at {property} in {month, year}, and we'd love to have you back. —
+2 Are you planning any trips this {season}? Listen; capture dates, destination, party (PLANS_SHARED)
+3 For you there's {offer}. Shall I check {dates} for you? Yes → booking flow; not now → NOT_NOW (pause 6 months); stop → OPTED_OUT 4 (If they mention a bad past experience) I'm sorry to hear that. I'll pass this to our guest relations team, who'll contact you. RECOVERY_NEEDED; no offer pushed
+CALL-LR4 — Tier upgrade welcome. Trigger: ET-04 for a move to Gold or Platinum; call consent given. When: within 2 days of the upgrade, 11:00–19:00. Type: service. The agent congratulates the member, lists the new benefits, asks about room and amenity preferences for future stays, and saves them to the profile.
+10.3 Dispositions Code Meaning Next action HELD_LINK_SENT Hold made and payment link sent Booking BRD G-02 BOOKED Booking made on the call Credited to trigger PLANS_SHARED Guest shared future plans Saved; offer when dates open WILL_USE Member will use points later Reminder at 7 days NOT_NOW Not planning now Pause trigger 6 months NOT_INTERESTED Not interested Stop that trigger for this guest RECOVERY_NEEDED Past complaint raised Guest relations task; marketing suppressed OPTED_OUT No more marketing Consent removed NO_ANSWER / BUSY / UNREACHABLE Not connected No retry for marketing calls; the message
+stands
+11. Integrations and APIs
+11.1 Systems System Direction What moves Client's loyalty system (optional, D-LR-01) Both Members, tiers, balances, benefits in; activity (stays, spend, redemptions, adjustments) out CRM or customer data platform (optional) Both Profiles and preferences in; segments, triggers and outcomes out PMS Both Stays, folios, benefits applied; member and tier flags out for the arrivals board Booking engine (Booking BRD) Both Quotes, bookings, cancellations; points as payment; member rates Payment gateway Both Cash part of points + cash; refunds Email service Out Win-back emails System Direction What moves
+WhatsApp, voice, campaigns Both Messages and calls (Vibrium platform) If the client runs its own loyalty system, it stays the system of record for balances and tiers, and this module reads and posts through an adapter. Otherwise this module is the system of record.
+11.2 APIs ID Endpoint Purpose LR-C1 GET /v1/guests/{id}/profile Profile with segments, tier, balance, preferences (verified access) LR-C2 POST /v1/loyalty/members Enroll a member LR-C3 POST /v1/loyalty/members/{id}/transactio ns Earn, redeem, reverse, adjust (idempotent per source reference) LR-C4 POST /v1/loyalty/redemptions/otp · /confirm Points redemption with OTP LR-C5 GET /v1/segments/{name}/members Export a segment (for other tools) LR-C6 POST /v1/triggers/{id}/runs Run a trigger now (testing, manual campaign) LR-C7 POST /v1/loyalty/claims Missing-points claim LR-C3 request (earn, example)
+{ "type": "EARN" , "source_ref": "GBX7K2QM-STAY-1" , "member_id": "MBR-0041872" , "lines": [ { "category": "ROOM" , "eligible_amount": 33500.00, "rate_per_100": 5, "base_points": 1675 }, { "category": "EXTRAS" , "eligible_amount": 6000.00, "rate_per_100": 5, "base_points": 300 } ], "tier_bonus": { "tier": "GOLD" , "pct": 50, "points": 987 }, "total_points": 2962, "currency": "INR" , "expires_on": "2028-12-24" }
+12. Data model and screens
+12.1 Entities Entity Key fields guest_profile verified contacts, name, language, date of birth (with consent), consents per channel and purpose, preferences, segments (lifecycle, RFM, value band, traveller type), recovery flag, median stay gap, last stay date member guest_profile, member number, tier, tier year progress (nights, stays), joined_at, status, referral code points_lot member, points, earned_at, expires_at, source ref loyalty_transaction member, type (earn, redeem, reverse, adjust, expire, referral), points, lots affected, source ref, reason, approved_by benefit_certificate member, type (free night, upgrade), issued, expires, used_on
+trigger_run trigger, guest, fired_at, suppressed (reason) or sent, channel, offer, arm (holdout or not), outcome contact_ledger guest, channel, type (service, marketing), sent_at, source module (Upsell, Loyalty) claim member, stay ref, status, decision
+12.2 Screens ID Screen Users Main elements W-LR-01 Guest 360 CRM team, guest relations Profile, segments, stays, spend, preferences, consents, tier, points lots, triggers and contacts history W-LR-02 Segments CRM manager Segment sizes and movement (lifecycle flows month to month), drill to guests, export W-LR-03 Triggers CRM manager Each trigger: on/off, audience, timing, offer, holdout, results W-LR-04 Programme rules Loyalty manager Tiers, earn and burn rates, expiry, benefits, referral; preview of earning for a sample stay W-LR-05 Member service Loyalty team Claims, adjustments, merges, closures with
+approvals ID Screen Users Main elements W-LR-06 Contact policy Compliance, CRM Shared budget, quiet hours, consent rules, opt-out report W-LR-07 Performance Management KPIs in section 14
+13. Exception scenarios ID Scenario System behaviour Rules EX-LR-001 Same guest has two profiles (different phone numbers) Possible duplicate in merge queue; no auto-merge
+BR-LR-013 EX-LR-002 Points posted, then the stay is partly refunded after a disruption Points for the refunded amount reversed
+BR-LR-035 EX-LR-003 Reversal larger than the current balance Balance kept at zero; next earnings reduced by the difference 7.2 EX-LR-004 Redemption OTP not received Resend after 60 s, max 3; then the booking continues without points
+BR-LR-037 EX-LR-005 Booking paid partly with points is cancelled Points returned with original expiry dates; cash refunded under policy 7.3 EX-LR-006 Guest who complained last month is due a win-back message Suppressed until the complaint is resolved and the guest is satisfied
+BR-LR-090 EX-LR-007 Upsell and Loyalty both want to message the same guest this week Shared budget decides; higher-priority message goes, other waits or drops
+BR-LR-092 EX-LR-008 ET-06 and ET-08 fire the same day Only ET-06 (service) goes
+BR-LR-025 EX-LR-009 Member refers themselves with a second phone number Blocked (same payment card or email) 7.6 EX-LR-010 Third-party booking; member asks for points Explained as ineligible unless contract allows; no claim created
+BR-LR-035 EX-LR-011 Gold member drops to 4 nights in the year On 1 January moves to Silver (one tier down only)
+BR-LR-039 EX-LR-012 Member asks to close account with 8,000 points Warned of forfeiture; closes on confirmation 7.7 ID Scenario System behaviour Rules EX-LR-013 Guest replies STOP to a win-back message Marketing consent removed; points-expiry service messages still go
+BR-LR-095 EX-LR-014 Client uses its own loyalty system, which is down Earn and redeem queued; redemption not offered until it's back; guest told 11.1
+14. KPIs and jobs KPI Formula Repeat rate Guests with 2+ stays in 24 months ÷ guests with any stay × 100 Member share Stays by members ÷ stays × 100 Enrollment rate Non-member guests who join within 30 days of a stay ÷ such guests × 100 Lifecycle flow Movement between stages per month (e.g. at risk → repeat, lapsed → won back) Quote recovery rate Recovered bookings ÷ ET-01 sent × 100 Win-back rate Lapsed guests who book within 90 days of a win-back contact ÷ contacted × 100 Incremental bookings per trigger Booking rate, sent vs holdout Points redemption rate Points redeemed ÷ points earned (rolling 12 months)
+Points liability Unexpired points × redemption value Breakage Points expired ÷ points earned Opt-out rate Marketing opt-outs ÷ marketing messages sent × 100 Revenue from re-engagement Bookings credited to triggers (holdout-adjusted) ID Job Trigger What it does
+LJ-01 Segment refresh Nightly 02:00 Recomputes lifecycle, RFM, value bands, traveller types
+LJ-02 Trigger evaluation Hourly (event triggers on event) Finds guests matching each trigger; applies suppression and budget; sends ID Job Trigger What it does
+LJ-03 Points posting Hourly Posts points for closed folios past the delay
+LJ-04 Tier evaluation On posting; 1 January Upgrades and annual renewals
+LJ-05 Points expiry Daily 01:00 Expires lots; triggers ET-06 notices ahead
+LJ-06 Price watch Every 6 h Checks watched dates for ET-12
+LJ-07 Duplicate detection Nightly Fills the merge queue
+LJ-08 Loyalty system sync (if external) Every 15 min and on event Reads balances and tiers; posts activity
+15. Acceptance criteria Thirty-four criteria with concrete values; each EX-LR scenario in section 13 is also a test. Programme currency INR unless stated. Type: P = positive, N = negative, B = boundary. ID Covers Type Given When Then AC-LR-001 4.1 P First stay Jan 2026 Second stay Nov 2027 (22 months later) / Feb 2028 (25 months later) Repeat / not Repeat (the two stays are more than 24 months apart) AC-LR-002 4.1 P Guest with 4 stays in 24 months, or Gold tier Nightly refresh Loyal AC-LR-003
+BR-LR-012 B Median gap 12 months; last stay 23 Dec 2025
+22 Jun 2027 /
+23 Jun 2027 Not at risk / at risk AC-LR-004 4.1 B Last stay 1 Jan 2025 30 Jun 2026 / 1 Jul 2026 At risk / Lapsed (18 months) AC-LR-005
+BR-LR-090 N Recovery flag set Win-back due Suppressed AC-LR-006 4.2 B R 5, F 4, M 4 / R 4, F 4, M 4 Value band Top (13) / High (12) AC-LR-007
+BR-LR-021 B Minimum USD 100 equivalent Quote 99 / 100 Not sent / ET-01 sent once only ID Covers Type Given When Then AC-LR-008
+BR-LR-022 B 3 nights and 2 months rule 3 nights short, 3 months left / 4 nights short
+ET-05 sent / not sent AC-LR-009
+BR-LR-023 B Call threshold 5,000 points 4,999 / 5,000 expiring WhatsApp only / WhatsApp + CALL-LR2 AC-LR-010
+BR-LR-024 B 10% drop Price drops 9.9% / 10% No alert / ET-12 AC-LR-011
+BR-LR-025 P ET-06 and ET-08 due the same day Evaluation Only ET-06 sent AC-LR-012
+BR-LR-013, 030 N Phone already on another member Enrollment Sent to merge queue; no second account AC-LR-013
+BR-LR-031 B Retro window 30 days Stay ended 30 / 31 days before joining Credited / not credited AC-LR-014 6.3 P Gold; room INR 33,500, spa INR 6,000 Points post 2,962 points (1,675 + 300 + 987) AC-LR-015
+BR-LR-035 N Folio includes INR 7,000 taxes Points post No points on taxes AC-LR-016
+BR-LR-035 P Stay refunded INR 10,000 after posting Refund Points for INR 10,000 reversed (500 base + tier bonus share) AC-LR-017
+BR-LR-036 B Minimum 1,000 points Balance 999 / 1,000 Not offered / offered AC-LR-018
+BR-LR-036 P Booking INR 18,000; balance 12,000; cap 50% Redemption 9,000 points used; INR 9,000 by payment link AC-LR-019
+BR-LR-037 N Wrong OTP 3 times Redemption Not applied; booking continues without points AC-LR-020 7.3 P Booking paid with 4,200 points, cancelled within policy Cancellation 4,200 points back with original expiry dates ID Covers Type Given When Then AC-LR-021
+BR-LR-038 P Lots earned Jan 2025 (1,000) and Mar 2025 (500); expiry 24 months Feb 2027 1,000 expire; 500 remain AC-LR-022
+BR-LR-039 P Platinum member with 3 nights in the year
+1 January Gold (one tier down) AC-LR-023
+BR-LR-041 P Friend booked via referral link Friend's stay completes Both get 1,000 points;
+ET-14 AC-LR-024 7.6 N Referred account shares the referrer's payment card Stay completes No referral points AC-LR-025
+BR-LR-042 B Approval above 2,500 Adjustment 2,500 / 2,501 Applied / needs supervisor AC-LR-026
+BR-LR-092 B Budget 4 marketing messages per 30 days 4th / 5th in 30 days (Upsell + Loyalty combined) Sent / not sent AC-LR-027
+BR-LR-092 N Marketing call made 40 days ago
+ET-09 call due Not placed (1 per 90 days) AC-LR-028
+BR-LR-093 B Service cap 3 per 7 days 4th service message Deferred AC-LR-029
+BR-LR-095 P Guest replies STOP ET-06 due later Marketing consent removed; ET-06 still sent AC-LR-030
+BR-LR-096 P Holdout 5% on ET-09 2,000 at-risk guests About 100 not contacted; results compared AC-LR-031
+BR-LR-051 P Top-value guest, expected booking INR 40,000 Win-back offer Value up to INR 6,000 (15%) AC-LR-032
+BR-LR-052 P Two win-back cycles without booking Next evaluation Treated as churned AC-LR-033
+BR-LR-097 N Guest currently in stay ET-09 due Not sent ID Covers Type Given When Then AC-LR-034
+BR-LR-000 P loyalty.enabled off, reengage.enabled on Triggers run Re-engagement works; no points or tier messages

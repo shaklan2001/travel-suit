@@ -36,6 +36,24 @@ function NavGlyph({ id }: { id: string }) {
   if (id === "forex") {
     return <Glyph><circle cx="12" cy="12" r="8" /><path d="M12 8v8" /><path d="M9.5 10.2c.6-.9 4.6-1.1 4.6.8 0 1.6-4.2 1.2-4.2 2.8 0 1.2 4 .9 4.6-.2" /></Glyph>;
   }
+  if (id === "booking") {
+    return <Glyph><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m9 15 2 2 4-4" /></Glyph>;
+  }
+  if (id === "concierge") {
+    return <Glyph><path d="M4 6h16v10H9l-5 4z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" /></Glyph>;
+  }
+  if (id === "upsell") {
+    return <Glyph><path d="M20 12 12 20 3 11V3h8z" /><path d="M7.5 7.5h.01" /><path d="M14 9.5v5M11.5 12h5" /></Glyph>;
+  }
+  if (id === "loyalty") {
+    return <Glyph><path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5.1L12 14.8 7.5 16.8l.9-5.1L4.8 8.2l5-.7z" /></Glyph>;
+  }
+  if (id === "disruption") {
+    return <Glyph><path d="M12 3 2.5 19.5h19z" /><path d="M12 10v4M12 17h.01" /></Glyph>;
+  }
+  if (id === "prearrival") {
+    return <Glyph><path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 10 4.1-1.7 7-5.6 7-10V6z" /><path d="m9 12 2 2 4-4" /></Glyph>;
+  }
   if (id === "reservations") {
     return <Glyph><path d="M2 16 22 8" /><path d="m9 13-2 7 3-2 3 4 2-1-2-5 6-3" /></Glyph>;
   }

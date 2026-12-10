@@ -1,6 +1,8 @@
 import { AGENT_SLOTS, getAgentId, type AgentSlot } from "../vibrium/config";
+import { assessIncomingMail, replyStatesDate, senderAddressOf, type FirmDates } from "../../data/mail-guards";
 import { checkOptionsAgainstInventory, inventoryForRequest } from "../../data/flight-inventory";
 import { withFareRules } from "./fare-rules";
+import { findOpenRequest, rememberOpenRequest, senderFlooded } from "./request-memory";
 import { mockTravelOneRevalidate, mockTravelOneSearch } from "./travelone-mock";
 import type { FleetPath, FleetRun, FleetStep, JsonObject } from "./types";
 import { runWorker } from "./worker";
@@ -73,6 +75,38 @@ class Run {
 }
 
 export async function runDeskFleet(emailText: string, priorCaseJson = ""): Promise<FleetRun> {
+  const assessed = assessIncomingMail(emailText);
+  if (assessed.action === "ignore") {
+    return localFleetRun("suppressed", assessed.reason, null);
+  }
+  if (assessed.action === "reply") {
+    return localFleetRun("clarify", assessed.reason, assessed.body);
+  }
+  const sender = senderAddressOf(emailText);
+  if (sender && senderFlooded(sender)) {
+    return localFleetRun("suppressed", "not_travel: too many mails from this sender", null);
+  }
+  if (assessed.fingerprint) {
+    const existing = findOpenRequest(assessed.fingerprint);
+    if (existing) {
+      return localFleetRun("duplicate_blocked", "duplicate request", duplicateReply(existing));
+    }
+  }
+  const guided = assessed.guidance ? `${emailText}\n\n${assessed.guidance}` : emailText;
+  const run = await runGuidedFleet(guided, priorCaseJson, assessed.dates, assessed.receivedIso);
+  const guarded = guardRun(run, assessed.dates);
+  if (assessed.fingerprint && guarded.path === "new_request") {
+    rememberOpenRequest(assessed.fingerprint);
+  }
+  return guarded;
+}
+
+async function runGuidedFleet(
+  emailText: string,
+  priorCaseJson: string,
+  dates: FirmDates | null,
+  receivedIso: string | null,
+): Promise<FleetRun> {
   const run = new Run();
   const json = JSON.stringify;
 
@@ -120,6 +154,12 @@ export async function runDeskFleet(emailText: string, priorCaseJson = ""): Promi
     email_text: emailText,
     classification_json: json(classification),
   });
+  const extractedDay = String(extraction.departureDate ?? "");
+  if (receivedIso && isIsoDay(extractedDay) && extractedDay < receivedIso) {
+    run.skip(SUPPRESS_SKIPS, "Travel date is in the past");
+    return localFleetRun("clarify", "past date", `${extractedDay} is in the past, so we have not booked it. Please send a future travel date.`);
+  }
+  applyFirmDates(extraction, dates);
 
   const caseLink = await run.exec("case_linker", {
     email_text: emailText,
@@ -241,4 +281,49 @@ export async function runDeskFleet(emailText: string, priorCaseJson = ""): Promi
     orchestration,
     travelOne,
   } as FleetRun;
+}
+
+function applyFirmDates(extraction: JsonObject, dates: FirmDates | null): void {
+  if (!dates) {
+    return;
+  }
+  extraction.departureDate = dates.iso;
+  if (dates.returnIso) {
+    extraction.returnDate = dates.returnIso;
+  }
+  if (dates.timeWindow) {
+    extraction.preferredTimeWindow = dates.timeWindow;
+  }
+  const missing = Array.isArray(extraction.missingFields) ? extraction.missingFields : [];
+  extraction.missingFields = missing.filter((field) => !/date/i.test(String(field)));
+}
+
+function guardRun(run: FleetRun, dates: FirmDates | null): FleetRun {
+  const body = run.reply?.body;
+  if (!dates || typeof body !== "string") {
+    return run;
+  }
+  return { ...run, reply: { ...run.reply, body: replyStatesDate(body, dates) } };
+}
+
+function localFleetRun(path: FleetPath, reason: string, body: string | null): FleetRun {
+  const silent = body === null;
+  const steps: FleetStep[] = AGENT_SLOTS.map((key) => ({ key, status: "skipped", skippedReason: reason }));
+  return {
+    path,
+    steps,
+    classification: silent
+      ? { primaryIntent: "fyi_internal", shouldAct: false, confidence: 1, suppressReason: reason, routingDecision: "suppress_fyi" }
+      : { primaryIntent: path === "duplicate_blocked" ? "duplicate" : "clarification", shouldAct: true, confidence: 1, routingDecision: path, summary: reason },
+    reply: body === null ? undefined : { subject: "Re: your travel request", body },
+    orchestration: { summary: reason, needsHumanIntervention: false, escalationRequired: false },
+  };
+}
+
+function duplicateReply(code: string): string {
+  return `We already have this request as ${code} for the same passenger, route and date. No second booking was started. Reply yes only if you want an additional seat.`;
+}
+
+function isIsoDay(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }

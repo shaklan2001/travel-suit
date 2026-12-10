@@ -184,6 +184,7 @@ export function GmailClient({ mailbox }: { mailbox: Mailbox }) {
             onToggleStar={mailbox.toggleStar}
             onResolve={mailbox.resolve}
             onDecideApproval={mailbox.decideApproval}
+            onRecheck={mailbox.recheck}
           />
         ) : (
           <MailList

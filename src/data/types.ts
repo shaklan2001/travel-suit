@@ -1,7 +1,7 @@
 export type AgentKind = "conversational" | "functional" | "analytical";
 export type Autonomy = "fully_auto" | "auto_with_approval" | "draft" | "suggest";
 export type Severity = "critical" | "warning" | "info";
-export type QueueKind = "corporate" | "forex" | "audit" | "domestic" | "planner" | "reservations";
+export type QueueKind = "corporate" | "forex" | "audit" | "domestic" | "planner" | "reservations" | "booking" | "prearrival" | "concierge" | "disruption" | "upsell" | "loyalty";
 
 export interface Kpi {
   id: string;

@@ -1,0 +1,237 @@
+Travel & Hospitality Suite - BRD: Pre-Arrival & Guest Verification
+1. Overview and scope Between confirmation and arrival, a booking usually goes quiet. The guest then turns up with an unpaid balance, no ID copy, an unknown arrival time and no transfer arranged, and the front desk spends 15–20 minutes on paperwork. For packages, missing traveller documents or a name that doesn't match the passport can stop the trip altogether. This BRD fills that gap. It defines a timed pre-arrival journey and an identity verification workflow, run by WhatsApp and AI calls, so arrival is quick and nothing is discovered too late. In scope
+• Pre-arrival journey for hotel stays (own properties) and pre-departure for packages: a timed sequence of tasks and messages from confirmation to arrival or departure.
+• Guest tasks: pay the balance, share arrival time and transport needs, confirm guest count and preferences, add services (transfer, early check-in, upgrades, meals), and complete online check-in.
+• Verification workflow: identity document capture through a secure link, automated checks (document authenticity, data extraction, face match where enabled, name and age match against the booking), manual review, and the result passed to the PMS and front desk.
+• Country rules: which documents each guest must present, and guest registration reporting to authorities where the law requires it.
+• Packages: traveller document collection for supplier ticketing deadlines, passport validity check, name match with tickets, flight check-in reminders, and transfer pickup confirmation.
+• Communications: WhatsApp messages and AI calls for every step, with scripts and dispositions.
+• Front desk: arrivals board showing each guest's readiness, and a review queue for documents needing a human look. Dependencies and platform reuse Needs From Used for Booking, guests, items, policies, payment links Booking Management BRD Every pre-arrival task is tied to a booking item Communication rules: consent, quiet hours, call caps, verification, recording (
+BR-BK-100 to 108) Booking Management BRD Applied unchanged; this BRD adds its own messages PMS and core booking platform integrations (section 11 there) Booking Management BRD Pre-registration, arrival status, write-back AI voice agent, WhatsApp (including WhatsApp Flows forms), campaigns, scheduler Vibrium platform Calls, messages and timed jobs Needs From Used for Identity verification provider New integration Document reading, authenticity and face match •
+BR-PA-000 The module is enabled per property and per package product (prearrival.enabled). Verification can be switched on separately (verification.enabled), so a property can start with the pre-arrival journey alone.
+2. Research summary Pre-arrival engagement and online check-in are now standard practice for many hotel groups; guest ID rules, by contrast, differ sharply by country. Figures and rules below come from general industry and regulatory knowledge, are used as configurable defaults, and must be confirmed per launch country with the client's legal team (OQ-PA-01). Pre-arrival practice
+• Timing: hotels typically contact guests 7 to 3 days before arrival (confirm details, offer add-ons), then the day before (practical details). Packages need earlier contact for documents, because supplier ticketing deadlines can be weeks out.
+• Online check-in: the guest fills the registration card, uploads ID and states arrival time before arriving; the desk then only checks the physical ID and hands over the key.
+• Upselling: pre-arrival is the main window for upgrades, early check-in, late checkout, airport transfers and meal plans.
+• Payments: balances are collected before arrival where the rate plan allows, reducing desk time and no-show risk. Guest identity and registration rules (examples; to be confirmed per country) Country / region Typical requirement India Every adult guest shows valid photo ID. Foreign nationals: passport and visa details recorded, and an arrival report (Form C) filed with the immigration authority within 24 hours of arrival. Aadhaar, if accepted, must be stored in masked form only EU countries (e.g. Spain, Italy, Portugal) Registration of every guest's ID details, and in several countries mandatory reporting to police
+systems within a set time of arrival UAE ID or passport for every guest; registration with the tourism authority's system UK, US ID usually checked at the desk; no general police reporting for domestic guests; UK requires Country / region Typical requirement recording nationality and passport details for non-UK guests over 16 Because rules change and vary, the system treats them as configuration per country: which documents, which fields, which age threshold, and whether an authority report is due and by when. Identity verification practice
+• Document capture by phone camera, data read by OCR from the machine-readable zone (MRZ) or barcode, authenticity checks (security features, tampering), and optional selfie with liveness detection and face match.
+• Results are a score plus reasons; borderline cases go to a person for review.
+• Data protection laws (GDPR, India's DPDP Act and others) require a clear purpose, minimal data, limited retention and secure handling. Biometric data (face templates) is sensitive in most regimes, so face match needs explicit consent and short retention. Pain points this BRD addresses Pain today Response Long check-in queues Online check-in and verified ID before arrival; desk does a quick physical check Balances chased at the desk Balance reminders and WhatsApp payment link before arrival Unknown arrival times, no-shows, late arrivals Arrival time captured; arrival-day call (G-15 in Booking BRD)
+Lost upsell revenue Timed offers when guests are planning Package travellers missing documents or with name mismatches Document collection by secure link well before ticketing deadlines; name and passport validity checks ID photocopies on paper or in staff phones Secure capture, encrypted storage, retention limits, audit Missed authority reporting Report generated and filed or queued with deadline tracking
+3. Personas Persona Goal Surface Guest (lead) Arrive to a ready room with no paperwork; know what to expect WhatsApp, AI calls, secure web forms Persona Goal Surface Additional guests / travellers Provide their own details only when needed Secure form link forwarded by the lead guest Front-desk agent See who is ready, check physical ID quickly, handle exceptions Arrivals board, review queue Verification reviewer (front office manager or central team) Decide borderline verification cases within SLA Review queue Operations (packages) Get traveller documents to suppliers before deadlines Package readiness board
+Compliance / legal Ensure authority reporting and data handling meet the law Reports, audit log, retention settings Reservations manager Configure timelines, offers, document rules per country Settings
+4. Pre-arrival journey Each confirmed booking gets a readiness checklist and a timeline of touchpoints counted back from arrival (A) or departure (D). A touchpoint is skipped when its task is already done, so a guest who completes everything early hears nothing more until the day before.
+4.1 Readiness checklist Task Stay Package Done when T1 Balance paid If the rate plan has a balance If the package has a balance Payment confirmed by gateway T2 Arrival details Arrival time, transport Flight details known from the booking Arrival time given, or flight on the booking T3 Guests confirmed Number of adults, children, ages Traveller list Guest confirms or changes T4 Preferences and requests Bed type, floor, dietary, occasion Same + meal and seat preferences Captured (optional) T5 Online check-in Registration details + ID verification for each adult guest (section 5) — Verification verified or
+review_passed Task Stay Package Done when T6 Traveller documents — Passport or ID details for each traveller, before supplier deadline Submitted and checks passed T7 Add-ons offered Transfer, early check-in, upgrade, meals Transfer, activities, insurance Offer shown (accept or decline) T8 Incidentals guarantee Pre-authorisation for incidentals where the property requires it — Pre-authorisation confirmed
+4.2 Timeline (defaults) flowchart LR C[Confirmed] --> P1["D − 30 / ticketing deadline − 7<br/>Packages: traveller documents"] C --> S1["A − 7<br/>Welcome + online check-in link<br/>balance reminder"] P1 --> P2["D − 7<br/>Passport validity + name check<br/>package briefing"] S1 --> S2["A − 3<br/>Arrival time, preferences<br/>add-ons; AI call if tasks open"] P2 --> P3["D − 2<br/>Briefing call: flights, transfers<br/>flight check-in reminder"] S2 --> S3["A − 1, 18:00<br/>Day-before: address, check-in time<br/>verification status"] P3 --> S3 S3 --> A["Arrival day<br/>Express check-in at desk<br/>arrival check call 20:00"]
+When Stay Package On confirmation Confirmation (Booking BRD G-04) with "Check in online" button Same, plus documents request if the supplier deadline is near Document deadline − 7 days (or D − 30) — Traveller document request (secure link) A − 7 Welcome: online check-in link, balance due, add-ons Package welcome: itinerary summary, open tasks A − 3 / D − 3 Arrival time and preferences; add-ons; AI call if online check-in or balance still open Briefing: flight times, transfer pickup, hotel; AI call A − 1, 18:00 Day-before: address, directions, check-in time, readiness status ("you're checked in online")
+Same, plus flight check-in reminder When Stay Package Arrival day Express check-in; arrival check call 20:00 if not arrived Transfer driver details on WhatsApp 3 hours before pickup A + 1 — Day-1 check-in message: "How was your arrival?" Bookings made close to arrival. If a booking is confirmed inside the timeline (say 2 days before arrival), every outstanding touchpoint collapses into one combined message right after confirmation, and the A − 3 call is skipped if under 24 hours remain.
+Example. Booking GBX7K2QM (Goa, 20–23 Dec, 2 adults + 1 child). On 13 Dec the guest gets the welcome message, completes online check-in for both adults that evening (the balance was already paid on 5 Dec). On 17 Dec the guest is asked for their arrival time; they add an airport transfer for 13:30 on 20 Dec. No call is needed because every task is done. On 19 Dec at 18:00 they get the day-before message: "You're checked in online. Please bring your ID to show at the desk. "
+5. Verification workflow Online check-in verifies each adult guest's identity before arrival, so at the desk the agent only has to look at the physical document and compare it with the verified record. Verification never happens inside a WhatsApp chat or a phone call. The guest uses a secure web form (or WhatsApp Flow with secure upload) reached by a one-time link. flowchart TD A[Online check-in link<br/>one-time, expires] --> B[Guest opens link<br/>OTP to registered phone] B --> C[Consent<br/>purpose, retention, face match opt-in] C --> D[Registration details<br/>name, address, nationality,<br/>purpose of visit,
+signature] D --> E[Choose document<br/>allowed list for nationality + country] E --> F[Capture document<br/>front, back / data page;<br/>visa page if required] F --> G[Automated checks] G --> H{Face match enabled<br/>and consented?} H -->|Yes| I[Selfie with liveness] I --> J[Decision] H -->|No| J J -->|All checks pass| K[verified] J -->|Borderline| L[review queue<br/>human decides] J -->|Clear failure| M[failed<br/>guest told, retry or desk] L -->|Approve| N[review_passed] L -->|Reject| M K --> O[Pre-register in PMS<br/>authority report if required] N --> O M --> P[Verify at desk on arrival]
+5.1 Steps
+# Step What happens
+1 Link One-time link per guest, sent on WhatsApp to the lead guest; lead can forward to other adults. Expires at arrival or after N days
+2 Access OTP to the phone number on the booking (or the guest's own number if forwarded and entered); 3 attempts
+3 Consent Plain-language notice: what is collected, why (legal registration and check-in), who sees it, how long it's kept; separate opt-in for face match
+4 Registration details Pre-filled from the booking; guest confirms name, nationality, address, date of birth, purpose of visit, and signs digitally
+5 Document choice Only documents allowed for the guest's nationality in the property's country (section 7)
+6 Capture Guided camera capture with glare and blur checks; visa or entry stamp page where required
+7 Automated checks Data extraction, document authenticity, expiry, name match, age, nationality vs document, duplicates (section 7.2)
+8 Face match (optional) Selfie with liveness; compared to the document photo
+9 Decision verified, needs_review, or failed with reason
+10 Review Human reviewer decides within SLA
+11 Hand-off Verified details pre-registered in PMS; authority report prepared; front desk sees "Verified" on the arrivals board
+12 At arrival Desk checks physical ID against the verified record (photo, name, number last 4 digits) and hands over the key
+5.2 Verification states (per guest) State Meaning not_started Link not opened in_progress Started, not submitted submitted Captured, checks running verified All automated checks passed State Meaning needs_review Borderline; in review queue review_passed Reviewer approved failed Clear failure; guest must retry or verify at the desk desk_verified Verified at the desk on arrival (fallback path) expired Link expired without submission; desk verification on arrival The booking's online check-in is complete when every adult guest is verified, review_passed or (on arrival) desk_verified.
+6. Configurable rules: pre-arrival tasks, payment, preferences and add-ons Rule tables use the same format as the Booking Management BRD: Toggle (can be switched off), Always on (values tunable) or Fixed; the most specific scope wins (tenant → brand → country → property or package → rate plan). ID Rule Parameter Default Options / range On/Off Scope
+BR-P
+A-01 0 Each confirmed booking gets the readiness checklist in 4.1; tasks not applicable to the booking are left out — — — Fixed —
+BR-P
+A-01 1 Touchpoint schedule, counted back from arrival or departure in property (or departure city) local time prearrival .touchpoin ts As in 4.2 Each touchpoint on/off with day offset and time Toggle each Property, package
+BR-P
+A-01 2 A touchpoint is skipped if all the tasks it covers are done; it never repeats a request already answered — — — Fixed —
+BR-P
+A-01 3 Bookings confirmed inside the timeline get one combined message straight after confirmation; no call if less than N hours to arrival prearrival .late_book ing_call_m in_h 24 0–72 Always on Property ID Rule Parameter Default Options / range On/Off Scope
+BR-P
+A-01 4 At most one pre-arrival AI call per booking per day, and only when tasks remain open (beyond the Booking BRD call caps,
+BR-BK-102) — — — Fixed —
+BR-P
+A-01 5 Balance task uses the Booking BRD balance rules and payment link on WhatsApp (
+BR-BK-041, 044, 046); pre-arrival messages show the balance and due date when unpaid — — — Fixed —
+BR-P
+A-01 6 Arrival time: guest picks a time window; arrivals after the property's late-arrival time are flagged to the front desk, and the no-show call (G-15) is suppressed arrival.la te_time 22:00 Any time Always on Property
+BR-P
+A-01 7 Guest count changes in pre-arrival are modifications under the Booking BRD (re-priced, consent,
+BR-BK-060 to 070), never silent edits — — — Fixed —
+BR-P
+A-01 8 Preferences are requests, not guarantees; the guest is told so, and the front desk sees them on the arrivals board and PMS — — — Fixed —
+BR-P
+A-01 9 Add-on offers: up to N offers per touchpoint, chosen from the property's add-on list by booking context (e.g. no transfer offer if the guest said addons.max_per_touch point 3 1–5 Toggle Property ID Rule Parameter Default Options / range On/Off Scope they're driving; upgrade offers only if upgrade inventory exists)
+BR-P
+A-02 0 Early check-in and late checkout are offered as requests if not guaranteed by inventory, or sold as guaranteed when the PMS shows the room free the previous night (early) or next night (late) addons.ear ly_guarant eed_check On On, Off Toggle Property
+BR-P
+A-02 1 Accepted add-ons are booking modifications: priced, consented and paid by WhatsApp link before they're confirmed (
+BR-BK-047) — — — Fixed —
+BR-P
+A-02 2 Incidentals pre-authorisation through a payment link, released after checkout; amount per night incidental s.preauth_per_night Off Amount in property currency Toggle Property
+BR-P
+A-02 3 Packages: transfer pickup time is set from the flight arrival time + buffer; driver name, vehicle and number sent N hours before pickup transfer.p ickup_buff er_min, transfer.d river_deta ils_h 45, 3 0–120, 1–24 Always on Package
+BR-P
+A-02 4 Packages: flight check-in reminder when the airline's online check-in opens, with the airline's check-in link flight.che ckin_remin der On On, Off Toggle Package
+BR-P
+A-02 5 Readiness status per booking is computed continuously and shown on the arrivals board: Ready, Almost ready (only optional tasks open), Action needed — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope (balance, verification or documents open)
+7. Configurable rules: verification
+7.1 Who and what ID Rule Parameter Default Options / range On/Off Scope
+BR-P
+A-03 0 Guests who must be verified: every guest aged N or over verificati on.min_age 18 0–18 (0 = all guests) Always on Country
+BR-P
+A-03 1 Documents accepted, by property country and guest nationality (domestic vs foreign) verificati on.documen ts Domestic: national ID, passport, driving licence; foreign: passport Any list per country × nationality group Always on Country
+BR-P
+A-03 2 Extra pages or details for foreign nationals where required (e.g. visa or entry stamp, arrival date in the country, next destination) verificati on.foreign_extra Per country List of fields and pages Always on Country
+BR-P
+A-03 3 Registration card fields and digital signature registrati on.fields Name, nationality, address, date of birth, purpose of visit, signature Any list Always on Country
+BR-P
+A-03 4 Minimum check-in age for the lead guest; under it, the booking is flagged for the front desk before arrival checkin.mi n_age 18 16–25 Always on Property
+7.2 Automated checks ID Check Pass when Parameter Default On/Off
+BR-PA-040 Image quality Readable, not blurred, no glare, all corners visible — — Always on
+BR-PA-041 Data extraction MRZ, barcode or text read and internally consistent (check digits) — — Always on
+BR-PA-042 Authenticity Provider score ≥ threshold; no tampering signals verification .auth_thresh old
+0.80 Always on
+BR-PA-043 Expiry Valid on the last night of the stay (passports for packages: valid for N months after return) verification .passport_va lidity_month s
+6 Always on
+BR-PA-044 Name match Document name matches the booking guest name: exact after normalising (case, accents, spacing, order); fuzzy similarity ≥ threshold goes to review; below → fail verification .name_match_threshold
+0.85 Always on
+BR-PA-045 Age Age from date of birth ≥ the required minimum — — Always on
+BR-PA-046 Nationality vs document Document type allowed for declared nationality — — Always on
+BR-PA-047 Face match Selfie liveness passed and similarity ≥ threshold (only with consent) verification .face_enable d, verification .face_thresh old Off, 0.85 Toggle
+BR-PA-048 Duplicate use Same document already used for another guest on an overlapping stay → review — — Always on ID Check Pass when Parameter Default On/Off
+BR-PA-049 Watch-list checks Only where required by law and provided by the client's authority interface; never on the provider's own lists verification .watchlist Off Toggle
+7.3 Decisions, review and fallback ID Rule Parameter Default Options / range On/Off Scope
+BR-P
+A-05 0 Decision: all checks pass → verified; any check in its review band (e.g. name similarity 0.85–0.99, authenticity 0.60–0.79) or a duplicate → needs_review; any hard failure (expired, unreadable after retries, under age, authenticity below review band) → failed verificati on.review_band Authenticity 0.60–0.79 Bands per check Always on Tenant
+BR-P
+A-05 1 Retries: the guest can recapture up to N times before failed verificati on.max_att empts 3 1–5 Always on Tenant
+BR-P
+A-05 2 Review SLA: a reviewer decides within N hours, and always before the guest's arrival; reviews near arrival are prioritised verificati on.review_sla_h 4 1–24 Always on Property
+BR-P
+A-05 3 Reviewers see the images, extracted data, check results and reasons; they approve or reject with a reason code; every decision is audited — — — Fixed —
+BR-P
+A-05 4 A guest with failed or expired verification is never refused a stay by the system; they verify at the desk, and — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope the desk sees why online verification didn't complete
+BR-P
+A-05 5 At the desk, the agent checks the physical document against the verified record and marks it seen; a mismatch blocks key issue until a manager resolves it — — — Fixed —
+BR-P
+A-05 6 The guest is never told the exact reason for an authenticity failure (to avoid coaching fraud); the message says verification couldn't be completed online and the desk will help — — — Fixed —
+8. Configurable rules: privacy, consent, retention and authority reporting ID Rule Parameter Default Options / range On/Off Scope
+BR-P
+A-06 0 Consent and notice shown before any capture: purpose (legal guest registration and faster check-in), data collected, who sees it, retention, guest rights; consent recorded with time and version — — — Fixed —
+BR-P
+A-06 1 Face match needs a separate, explicit opt-in; without it, verification continues without face match — — — Fixed —
+BR-P
+A-06 2 Data minimisation: only fields required for the property's country rules are captured; other fields on the document are not stored — — — Fixed — ID Rule Parameter Default Options / range On/Off Scope
+BR-P
+A-06 3 National ID numbers that must not be stored in full (e.g. India's Aadhaar) are masked at capture: only the last N digits are kept and the image is stored with the number redacted verificati on.masked_ids Aadhaar: last 4 Per document type Always on Country
+BR-P
+A-06 4 Document images and selfies are encrypted at rest, stored in the client's chosen region, and visible only to roles with verification access; every view is logged — — — Fixed —
+BR-P
+A-06 5 Retention: selfies and face templates deleted N days after checkout; document images and registration data kept as long as local law requires, then deleted automatically retention. selfie_day s, retention. document_b y_country 1; per country 0–30; per country Always on Country
+BR-P
+A-06 6 Guests can request access to or deletion of their data; deletion is honoured except where the law requires keeping registration records, in which case the guest is told so — — — Fixed —
+BR-P
+A-06 7 Authority reporting where law requires it (e.g. foreign guest arrival reports, police registration): report prepared from verified data at check-in, filed through the authority adapter or exported for manual filing, with a deadline after arrival authority. reports Per country Report type, deadline, filing mode (API, file, manual) Toggle Country ID Rule Parameter Default Options / range On/Off Scope
+BR-P
+A-06 8 A report not filed within N hours of its deadline alerts the front office manager and compliance authority. alert_befo re_deadlin e_h 6 1–24 Always on Property
+BR-P
+A-06 9 ID images are never sent over WhatsApp, email or SMS, in either direction; guests who send an ID photo in chat are asked to use the secure link, and the photo is deleted from the conversation store — — — Fixed —
+9. Communications: WhatsApp messages and AI calls All communication follows the Booking BRD rules (consent, quiet hours, call caps, caller verification, recording,
+BR-BK-100 to 108) plus
+BR-PA-014. Messages are WhatsApp templates in the guest's language; calls use the AI voice agent. ID documents never travel over WhatsApp, SMS or email (
+BR-PA-069): every verification step uses the secure link.
+9.1 When communications are sent ID Communication When (default) Channel Condition
+PA-01 Welcome + online check-in A − 7, 10:00 (or on confirmation if later) WhatsApp Stay
+PA-02 Arrival details and add-ons A − 3, 10:00 WhatsApp Stay; arrival time not yet given
+PA-03 Pre-arrival assist call A − 3, 11:00–19:00 AI call Balance, online check-in or arrival time still open
+PA-04 Online check-in reminder A − 2, 10:00 WhatsApp Verification not complete
+PA-05 Day before A − 1, 18:00 WhatsApp Stay or package
+PA-06 Verification result On decision WhatsApp verified, review_passed, failed ID Communication When (default) Channel Condition
+PA-07 Traveller documents request Supplier deadline − 7 days (or D − 30) WhatsApp with secure link Package with document requirement
+PA-08 Documents reminder Deadline − 3 days and − 1 day WhatsApp; AI call at − 1 day Documents incomplete
+PA-09 Document issue On check failure (expiry, name mismatch) WhatsApp + AI call Package
+PA-10 Package briefing call D − 2, 11:00–19:00 AI call Package
+PA-11 Flight check-in open When airline check-in opens WhatsApp Package with flights
+PA-12 Driver details Pickup − 3 h WhatsApp Transfer booked
+PA-13 Add-on confirmed On payment WhatsApp Add-on bought
+9.2 WhatsApp templates (English; translated per language) ID Template Body Buttons
+PA-01 pa_welcome Hi {{1}}, we're looking forward to welcoming you to {{2}} on {{3}}. Check in online now and skip the desk paperwork; it takes about 3 minutes per guest. {{4}} Check in online · Add airport transfer · Arrival time
+PA-02 pa_arrival_details {{1}}, what time do you expect to arrive on {{2}}? Check-in is from {{3}}. We can also arrange {{4}}. Before 2 pm · 2–6 pm · 6–10 pm · After 10 pm
+PA-04 pa_checkin_reminder {{1}}, online check-in is still open for {{2}} guest(s). It saves time when you arrive. Check in online
+PA-05 pa_day_before See you tomorrow, {{1}}! {{2}}. Check-in from {{3}}. Address: {{4}}. {{5}} Directions · Call the hotel
+PA-06 pa_verify_result {{1}}: {{2}} —
+PA-07 pa_documents For your trip on {{1}} (booking {{2}}), please add travel document details for {{3}} traveller(s) by {{4}} so we can issue your tickets. Secure form: {{5}} Add details ID Template Body Buttons
+PA-08 pa_documents_remind er Reminder: traveller details for booking {{1}} are needed by {{2}}. Without them, tickets can't be issued. Add details · Call me
+PA-09 pa_document_issue We found an issue with {{1}}'s details: {{2}}. Please {{3}} by {{4}}. Fix details · Call me
+PA-11 pa_flight_checkin Online check-in for your flight {{1}} on {{2}} is now open: {{3}} Check in
+PA-12 pa_driver Your driver {{1}} ({{2}}, {{3}}) will meet you at {{4}} at {{5}}. Contact: {{6}} Call driver
+PA-13 pa_addon_confirmed Added to your booking {{1}}: {{2}}, {{3}} {{4}}. View booking
+PA-05 line {{2}} is chosen by readiness: "You're checked in online. Please bring your {{document type}} to show at the desk. " / "You still have online check-in open; it takes 3 minutes: {{link}}. " / "Your balance of {{amount}} is still due: {{link}}. " PA-06 {{2}} is one of: "You're checked in online. Bring the same ID to show at the desk. " / "Thanks. We're reviewing your document and will confirm before you arrive. " / "We couldn't complete verification online. No problem: the desk will help you when you arrive. " (never a specific failure reason,
+BR-PA-056). Filled example (PA-01): Hi Rohit, we're looking forward to welcoming you to Sea Breeze Resort, Goa on
+20 Dec. Check in online now and skip the desk paperwork; it takes about 3 minutes per guest. Arriving by air? We can have a driver waiting for you.
+9.3 AI call scripts Every call opens with brand, AI disclosure, recording notice and identity confirmation (Booking BRD
+BR-BK-105, 106, 118). Booking details are discussed only after verification.
+PA-03 — Pre-arrival assist call (stays) Step Agent says Handling
+1 Hello, this is the AI assistant from {property}. This call may be recorded. Am I speaking with {lead guest}? Verify; wrong person → end
+2 I'm calling about your stay from {arrival} to {departure}. I have a couple of quick things to make your arrival easy. Is now OK? No → CALLBACK 3 (balance open) Your balance of {amount} is due by {date}. I'll send you the payment link on WhatsApp now. LINK_SENT Step Agent says Handling 4 (check-in open) You can check in online before you arrive. It takes about three minutes per guest, and then at the desk you just show your ID. I've sent the link on WhatsApp. CHECKIN_LINK_SENT; ID is never collected on the call 5 (arrival time open) Roughly what time will you arrive? Time window saved; after late time → front
+desk note
+6 Would an airport transfer help? It's {price} each way, including taxes. Yes → add-on quote, link (
+BR-PA-021)
+7 Any requests for your stay, like bed type or a special occasion? I'll pass them on; they're requests, not guarantees. Saved (
+BR-PA-018)
+8 Thank you, {name}. Everything's on WhatsApp. See you on {arrival}! —
+PA-08 / PA-09 — Documents reminder or issue call (packages) Step Agent says Handling 1 … calling about your trip on {departure} (booking {ref}). Verify first 2 (missing) We still need travel document details for {names} by {deadline}, so the tickets can be issued. I've sent the secure form on WhatsApp. Please don't read any document numbers to me. DOC_LINK_SENT 2 (issue) The name on {traveller}'s ticket must match the passport exactly. The details we have show {issue}. Can you update them on the secure form today? DOC_ISSUE_ACK; airline name correction rules → operations (
+BR-BK-066) 2 (validity) {traveller}'s passport expires on {date}, and many destinations need at least six months' validity after your return. Please check with the official sources for {destination} and let us know if you'll travel with a different passport. VALIDITY_WARNED; no visa or entry advice
+3 Thank you. I'll check back if it's still missing a day before the deadline. —
+PA-10 — Package briefing call The agent reads the itinerary at a glance: flight numbers and times (departure and return), terminal if known, transfer pickup point and time, hotel name and check-in time, and included activities. It then reminds the traveller about flight online check-in and asks about any special assistance, such as wheelchair or dietary needs, which go to operations. It closes by confirming the WhatsApp contact for the trip.
+9.4 Dispositions Code Meaning Mandatory fields Next action ALL_SET Guest confirmed everything is done — None LINK_SENT Balance payment link sent Amount Re-check payment in 2 h CHECKIN_LINK_SENT Online check-in link sent — PA-04 if still open ARRIVAL_TIME_GIVEN Arrival window captured Window Front desk note if late ADDON_ACCEPTED Add-on agreed Add-on, price Quote and payment link ADDON_DECLINED Declined — Don't re-offer that add-on REQUEST_NOTED Preference or special request Text To PMS and arrivals board DOC_LINK_SENT Documents form sent Travellers Reminder per PA-08 DOC_ISSUE_ACK Traveller will fix details Traveller, issue Re-check after update
+VALIDITY_WARNED Passport validity concern raised Traveller Operations follow-up SPECIAL_ASSISTANCE Assistance needed Type Operations notifies suppliers PLANS_CHANGED Guest wants to change or cancel — Booking BRD CALL-B CALLBACK Call later Time Rescheduled NEEDS_STAFF Needs a human Reason Front desk or operations task VERIFICATION_FAILED Caller couldn't be verified — No details given NO_ANSWER / BUSY / UNREACHABLE Not connected — (system) WhatsApp carries the content OPTED_OUT No more calls — WhatsApp only
+10. Integrations and APIs
+10.1 External systems System Direction What moves When PMS Both Pre-registration (guest details, verification status, arrival time, requests); check-in status back On verification and on each pre-arrival update; check-in event Identity verification provider Both Document images and selfie in (from the secure form); extracted data, check results and scores out During online check-in Payment gateway Both Balance and add-on links; incidentals pre-authorisation and release Per Booking BRD Core booking platform (Booking BRD 11.5) Both Flight status and check-in opening (IP-04,
+IP-05); traveller profile (IP-06); ancillary write-back (IP-07) Per integration point Package suppliers (airlines, transfer companies) Out / in Traveller document details for ticketing; driver assignment back Before supplier deadline; on pickup day Authority reporting systems Out Guest registration and foreign-guest arrival reports Within the legal deadline after check-in WhatsApp, voice Both Messages and calls Vibrium platform Each external system connects through an adapter: a PMS adapter, verification provider adapter, authority adapter (one per country system, or file export), so a new country or provider needs a new
+adapter only.
+10.2 APIs Conventions as in the Booking BRD (bearer auth, tenant from credential, idempotency keys, ISO 8601 with offset). ID Endpoint Purpose PA-C1 GET /v1/bookings/{ref}/readiness Readiness checklist and status per task and guest PA-C2 POST /v1/bookings/{ref}/checkin-links Create one-time online check-in links per guest ID Endpoint Purpose PA-C3 POST /v1/checkin/{token}/session Guest opens link; OTP verification starts the session PA-C4 POST /v1/checkin/{token}/consent · /registration · /documents · /selfie · /submit Steps of online check-in PA-C5 POST /v1/verification/webhook Provider results (scores, extracted data,
+reasons) PA-C6 POST /v1/verification/{id}/review Reviewer decision PA-C7 POST /v1/pms/{property}/pre-registration (out) Send verified guest data, arrival time and requests to PMS PA-C8 POST /v1/pms/{property}/checkin-events (in) PMS tells us a guest checked in (closes pre-arrival; triggers authority report) PA-C9 POST /v1/authority/{country}/reports Prepare and file or export a registration report PA-C10 POST /v1/bookings/{ref}/arrival Arrival time window, transport, requests (from WhatsApp or call) PA-C1 response (example) { "booking_ref": "GBX7K2QM" , "arrival": "2026-12-20" , "readiness": "ALMOST_READY"
+, "tasks": [ { "task": "BALANCE" , "status": "DONE" , "paid_at": "2026-12-05T19:02:00+05:30" }, { "task": "ARRIVAL_DETAILS" , "status": "DONE" , "window": "12:00-14:00" , "transport": "AIRPORT_TRANSFER" }, { "task": "GUESTS_CONFIRMED" , "status": "DONE" }, { "task": "PREFERENCES" , "status": "OPEN" , "optional": true }, { "task": "ONLINE_CHECKIN" , "status": "DONE" , "guests": [ { "name": "Rohit Sharma" , "verification": "verified" }, { "name": "Anita Sharma" , "verification": "review_passed" } ] }, { "task": "ADDONS_OFFERED" , "status": "DONE" , "accepted": ["AIRPORT_TRANSFER_IN"] } ] } PA-C7 request (example)
+{ "booking_ref": "GBX7K2QM" , "pms_reservation_id": "OP-778123" , "guests": [ { "name": "Rohit Sharma" , "nationality": "IN" , "date_of_birth": "1990-04-02" , "document": { "type": "NATIONAL_ID" , "number_masked": "XXXX-XXXX-4417" , "expiry": null }, "verification": { "status": "verified" , "checked_at": "2026-12-13T21:14:00+05:30" , "face_match": false }, "registration_signed": true } ], "arrival_window": "12:00-14:00" , "requests": ["Twin beds if possible" , "Celebrating anniversary"] } Document images stay in the verification store; the PMS receives only the fields its country rules need.
+11. Exception scenarios ID Scenario System behaviour Rules EX-PA-001 Booking made the day before arrival One combined message right after confirmation; no A − 3 call
+BR-PA-013 EX-PA-002 Guest sends a photo of their passport in WhatsApp chat Agent replies to use the secure link; image deleted from the conversation store
+BR-PA-069 EX-PA-003 Document photo blurry three times failed after 3 attempts; guest told the desk will help; desk sees "image quality" reason
+BR-PA-051, 054 EX-PA-004 Name on ID "Rohit K. Sharma" , booking "Rohit Sharma" (similarity 0.92) needs_review; reviewer approves; booking name kept, ID name stored on the registration
+BR-PA-044, 050 EX-PA-005 Passport expires before the last night of the stay failed; guest asked to use another valid document
+BR-PA-043 EX-PA-006 Lead guest is 17 Flagged to the front desk before arrival under the property's minimum check-in age
+BR-PA-034 EX-PA-007 Same passport used for a guest at another property on overlapping dates needs_review (duplicate); reviewer decides
+BR-PA-048 ID Scenario System behaviour Rules EX-PA-008 Reviewer doesn't decide before arrival Guest verifies at the desk; review case closed as desk_verified when done
+BR-PA-052, 054 EX-PA-009 Guest refuses face match Verification continues without it
+BR-PA-061 EX-PA-010 Guest uploads an Aadhaar card Number masked to last 4 digits at capture; image stored with number redacted
+BR-PA-063 EX-PA-011 Physical ID at the desk doesn't match the verified record Key issue blocked; manager resolves
+BR-PA-055 EX-PA-012 Authority report fails to file Retried; alert 6 hours before deadline; export for manual filing
+BR-PA-067, 068 EX-PA-013 Package traveller hasn't submitted documents a day before the supplier deadline AI call (PA-08); operations alerted; if missed, supplier rules apply (tickets may not be issued) and the guest is told
+PA-08 EX-PA-014 Traveller's ticket name doesn't match the passport
+PA-09 message + call; correction request to operations under airline rules
+BR-BK-066 EX-PA-015 Flight delayed by 3 hours (IP-04) Transfer pickup re-timed; driver and guest informed
+BR-PA-023 EX-PA-016 Guest says they'll arrive at 01:00 Flagged as late arrival; no-show call suppressed; night desk informed
+BR-PA-016 EX-PA-017 Guest adds 2 extra adults in pre-arrival Treated as a modification (re-priced, consent, payment)
+BR-PA-017 EX-PA-018 Guest requests deletion of their ID data after checkout Selfies and non-required data deleted; registration data kept where the law requires, and guest told
+BR-PA-066 EX-PA-019 Booking cancelled during pre-arrival All touchpoints stop; check-in links revoked; captured ID data deleted on the retention rule
+BR-PA-065
+12. KPIs, reports and jobs KPI Formula Online check-in rate Bookings with online check-in complete before arrival ÷ arrivals × 100 Verification pass rate Guests verified ÷ guests submitted × 100; review and failure rates by reason Review SLA Reviews decided within SLA ÷ reviews × 100 Readiness at arrival Arrivals with status ready ÷ arrivals × 100 Desk time saved Average check-in duration, online-checked-in vs not (from PMS timestamps) Balance collected before arrival Balances paid by arrival ÷ balances due × 100 Add-on attach rate Bookings with at least one add-on ÷ bookings × 100; add-on revenue
+Arrival time capture Bookings with arrival window ÷ arrivals × 100 Document completion (packages) Travellers with documents before supplier deadline ÷ travellers × 100 Authority reports on time Reports filed before deadline ÷ reports due × 100 Reports: daily arrivals readiness (per property), weekly online check-in and verification, weekly add-on revenue, monthly authority reporting compliance. ID Job Trigger What it does
+PJ-01 Readiness builder On confirmation and every change Creates and updates checklists and the touchpoint schedule
+PJ-02 Touchpoint dispatcher Every 5 min Sends due messages and queues calls, skipping completed tasks
+PJ-03 Verification processor On submission and provider webhook Runs checks, decides, routes to review
+PJ-04 Review SLA Every 15 min Escalates reviews near SLA or arrival
+PJ-05 PMS pre-registration On verification and updates Sends PA-C7; retries
+PJ-06 Document deadlines (packages) Hourly PA-08, operations alerts, supplier submission ID Job Trigger What it does
+PJ-07 Flight and transfer sync On IP-04 events Re-times transfers; PA-12
+PJ-08 Authority reports On PMS check-in event; hourly deadline check Files or exports reports; alerts
+PJ-09 Retention Daily 03:00 Deletes media and data past retention
+PJ-10 Link expiry Hourly Revokes expired check-in links

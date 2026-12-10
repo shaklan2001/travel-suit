@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { isAutomatedHeader, isAutomatedNotice } from "../../data/mail-guards";
 import type { InboxMail } from "../../data/inbox-triage";
 import { MAX_PASTED_EMAIL_CHARACTERS } from "../../data/corporate-desk";
 import { GMAIL_SCOPES, INBOX_PAGE_SIZE, INBOX_QUERY, type GmailConfig } from "./config";
@@ -190,20 +191,30 @@ function toInboxMail(message: GmailMessage, mailbox: string): InboxMail {
   const header = (name: string) =>
     message.payload?.headers?.find((item) => item.name.toLowerCase() === name)?.value?.trim() ?? "";
   const labels = message.labelIds ?? [];
+  const from = header("from");
+  const subject = header("subject") || "(no subject)";
+  const body = readableBody(message.payload).slice(0, MAX_PASTED_EMAIL_CHARACTERS);
+  // A copy of the desk's own mail can land in the inbox. It must not be read as a new request.
+  const sentByThisMailbox = addressOf(from) !== "" && addressOf(from) === mailbox.toLowerCase();
 
   return {
     id: message.id,
     threadKey: message.threadId,
-    from: header("from"),
+    from,
     to: header("to"),
     cc: header("cc"),
-    subject: header("subject") || "(no subject)",
+    subject,
     receivedAt: new Date(Number(message.internalDate ?? Date.now())).toISOString(),
-    body: readableBody(message.payload).slice(0, MAX_PASTED_EMAIL_CHARACTERS),
+    body,
     sourceUrl: `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(mailbox)}#inbox/${encodeURIComponent(message.threadId)}`,
-    // A mail sent to the desk's own address carries SENT and INBOX. That is still something to read.
-    outgoing: labels.includes("SENT") && !labels.includes("INBOX"),
+    outgoing: sentByThisMailbox || (labels.includes("SENT") && !labels.includes("INBOX")),
+    automated: isAutomatedHeader(header) || isAutomatedNotice(subject, body),
   };
+}
+
+function addressOf(value: string): string {
+  const boxed = value.match(/<([^>]+)>/)?.[1] ?? value;
+  return boxed.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? "";
 }
 
 function readableBody(payload: GmailPart | undefined): string {

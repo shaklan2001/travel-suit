@@ -1,4 +1,5 @@
 import { DESK_SCENARIOS } from "./desk-scenarios";
+import { isAutomatedHeader, isAutomatedNotice } from "./mail-guards";
 import type { InboxMail } from "./inbox-triage";
 
 /**
@@ -44,7 +45,7 @@ export function parseRawEmail(raw: string, id: string): InboxMail {
   let bodyStart = 0;
 
   for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].match(/^(From|To|Cc|Subject):\s*(.*)$/i);
+    const match = lines[index].match(/^(From|To|Cc|Subject|Auto-Submitted|X-Autoreply):\s*(.*)$/i);
     if (!match) {
       bodyStart = lines[index].trim() === "" ? index + 1 : index;
       break;
@@ -54,6 +55,7 @@ export function parseRawEmail(raw: string, id: string): InboxMail {
   }
 
   const subject = headers.subject || "(no subject)";
+  const body = lines.slice(bodyStart).join("\n").trim();
   return {
     id,
     threadKey: `pasted-${normalizeSubject(subject)}`,
@@ -62,7 +64,8 @@ export function parseRawEmail(raw: string, id: string): InboxMail {
     cc: headers.cc || "",
     subject,
     receivedAt: new Date().toISOString(),
-    body: lines.slice(bodyStart).join("\n").trim(),
+    body,
+    automated: isAutomatedHeader((name) => headers[name.toLowerCase()] ?? "") || isAutomatedNotice(subject, body),
   };
 }
 

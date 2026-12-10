@@ -1,4 +1,5 @@
 import type { FleetRun } from "../lib/fleet/types";
+import { hasRegionalTravelScript, isAutomatedNotice, isUnsupportedLanguageRequest, mentionsCityPair } from "./mail-guards";
 import {
   INTENT_LABELS,
   MAX_PASTED_EMAIL_CHARACTERS,
@@ -28,6 +29,8 @@ export interface InboxMail {
   scriptedBullets?: string[];
   /** True for mail sent from the connected mailbox, such as a reply. Outgoing mail is shown in its thread and never read by the fleet. */
   outgoing?: boolean;
+  /** Auto-reply, bounce, read receipt, or calendar response. Shown, never read by the fleet. */
+  automated?: boolean;
 }
 
 export type MailOutcome = "needs_you" | "awaiting_approval" | "draft_ready" | "waiting" | "handled" | "not_travel";
@@ -103,6 +106,9 @@ const BULK_SIGNALS =
   /\b(unsubscribe|view in browser|newsletter|limited[- ]time offer|\d{1,3}% off|flash sale|lottery|you(?:'ve| have) won|claim your (?:prize|reward)|click here to (?:claim|win))\b/i;
 
 const ROUTE_CODES = /\b([A-Z]{3})\s*(?:-|–|—|→|to)\s*([A-Z]{3})\b/;
+/** City names, including the common Bangalore misspelling. Case does not matter: "delhi" is still Delhi. */
+const CITY_NAME = "delhi|new delhi|mumbai|bombay|bangalore|bengaluru|banglore|hyderabad|hydrabad|chennai|madras|kolkata|calcutta|pune|ahmedabad|goa|kochi|cochin|gurgaon|gurugram";
+const CITY_TO_CITY = new RegExp(`\\b(?:${CITY_NAME})\\b\\s+to\\s+\\b(?:${CITY_NAME})\\b`, "i");
 const ROUTE_WORDS = /\bfrom\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)(?:\s*\([A-Z]{3}\))?\s+to\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/;
 const ROUTE_FIELDS = /^from:\s*([A-Za-z ]+?)(?:\s*\([A-Z]{3}\))?\s*$[\s\S]*?^to:\s*([A-Za-z ]+?)(?:\s*\([A-Z]{3}\))?\s*$/im;
 const DATE_TEXT =
@@ -123,7 +129,7 @@ const KNOWN_CASE_CODES: Record<string, string> = {
 
 export function triageMail(mail: InboxMail): MailDecision {
   const caseCode = caseCodeFor(mail.threadKey);
-  const latestBody = stripQuotedReply(mail.body);
+  const latestBody = requestText(mail.body);
   const threadText = composeThreadText(mail, latestBody).slice(0, MAX_PASTED_EMAIL_CHARACTERS);
 
   if (!looksLikeTravelMail(mail.subject, latestBody)) {
@@ -262,10 +268,51 @@ function missingFieldsText(trip: TripFacts | null): string {
 }
 
 export function looksLikeTravelMail(subject: string, body: string): boolean {
-  if (BULK_SIGNALS.test(subject) || BULK_SIGNALS.test(body)) {
+  if (BULK_SIGNALS.test(subject) || BULK_SIGNALS.test(body) || isAutomatedNotice(subject, body)) {
     return false;
   }
-  return TRAVEL_SIGNALS.test(subject) || TRAVEL_SIGNALS.test(body) || ROUTE_CODES.test(body);
+  const text = `${subject}\n${body}`;
+  return (
+    TRAVEL_SIGNALS.test(subject) ||
+    TRAVEL_SIGNALS.test(body) ||
+    ROUTE_CODES.test(body) ||
+    CITY_TO_CITY.test(text) ||
+    mentionsCityPair(text) ||
+    hasRegionalTravelScript(text) ||
+    isUnsupportedLanguageRequest(text)
+  );
+}
+
+/** An automated notice is kept in the thread and never answered. */
+export function automatedMailDecision(): MailDecision {
+  return {
+    outcome: "not_travel",
+    caseCode: null,
+    intentLabel: "Not a travel request",
+    summary: "This is an automatic message, so the desk left it alone. No reply was sent.",
+    automated: ["Recognised as an automatic message", "No reply, no case"],
+    humanAction: null,
+    nextAutomatic: null,
+    draftReply: null,
+    trip: null,
+    preview: null,
+  };
+}
+
+/**
+ * The request, without the quoted chain and without the sender's signature. A signature starts at a line that is
+ * only "--", and the tracking links under it are not part of the ask. What remains is what the desk classifies.
+ */
+export function requestText(body: string): string {
+  const lines = stripQuotedReply(body).split(/\r?\n/);
+  const kept: string[] = [];
+  for (const line of lines) {
+    if (/^--\s*$/.test(line.trim())) {
+      break;
+    }
+    kept.push(line.replace(/<https?:\/\/[^>\s]+>/gi, "").replace(/https?:\/\/\S+/gi, ""));
+  }
+  return kept.join("\n").replace(/[ \t]+\n/g, "\n").trim();
 }
 
 export function extractTrip(body: string): TripFacts {

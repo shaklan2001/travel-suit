@@ -156,6 +156,8 @@ export function decisionFromFleet(caseCode: string, run: FleetRun): MailDecision
   let outcome: MailOutcome;
   if (path === "suppressed") {
     outcome = "handled";
+  } else if (path === "duplicate_blocked" && replyBody) {
+    outcome = "draft_ready";
   } else if (blocked || unsure) {
     outcome = "needs_you";
   } else if (awaitingApproval) {
